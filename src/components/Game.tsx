@@ -254,18 +254,11 @@ export default function Game() {
   if (screen === 'title') {
     return (
       <div className="title-screen" data-screen="title">
-        <div className="title-world" aria-hidden="true">
-          <RPGCanvas player={player} chests={chests} onAction={handleAction} openChestId={null} preview />
-        </div>
-        <div className="title-veil" />
-        <div className="screen-texture" />
-        <div className="title-stars" aria-hidden="true">
-          {Array.from({ length: 50 }).map((_, i) => (
-            <div key={i} style={{
-              left: `${(i * 137.5) % 100}%`, top: `${(i * 97.3) % 90}%`,
-              animation: `star-pulse ${2.5 + (i % 4) * 0.8}s ${(i * 0.3) % 2}s ease-in-out infinite`,
-            }} />
-          ))}
+        <div className="title-code" aria-hidden="true">
+          <pre>{`const signal = decode(data);
+if (signal.verified) {
+  connect(signal);
+}`}</pre>
         </div>
 
         <header className="title-header">
@@ -275,22 +268,14 @@ export default function Game() {
 
         <main className="title-content">
           <div className="title-map-icon"><MapIcon size={42} /><span /></div>
-          <h1 aria-label="CRIPTOGRAFICAMENTE!"><span>CRIPTOGRAFICA</span><span>MENTE<span className="title-exclamation">!</span></span></h1>
-          <p className="title-description">Explore o mapa, encontre os <strong>10 baús</strong> e descubra os segredos da <span>internet morta.</span></p>
+          <h1>CRIPTOGRAFICAMENTE<span className="title-exclamation">!</span></h1>
+          <p className="title-description">A verdade está escondida. Dez baús guardam as respostas.</p>
           <div className="start-group">
             <button type="button" onClick={handleStart} className="start-button"><span>[ INICIAR ]</span><ArrowIcon size={21} /></button>
             <span className="start-key"><kbd>↵</kbd> ENTER</span>
           </div>
         </main>
 
-        <footer className="title-footer">
-          <div className="keyboard-instructions">
-            <div className="instruction-group"><div className="wasd-keys"><kbd>W</kbd><div><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div></div><span className="instruction-or">/</span><div className="arrow-keys"><kbd>↑</kbd><div><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd></div></div><span className="instruction-label">mover</span></div>
-            <span className="instruction-divider" />
-            <div className="instruction-group"><kbd className="space-key">ESPAÇO</kbd><span className="instruction-or">/</span><kbd className="e-key">E</kbd><span className="instruction-label">interagir</span></div>
-          </div>
-          <span className="footer-pixel-line" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-        </footer>
         <div className="screen-corner top-left" /><div className="screen-corner top-right" />
         <div className="screen-corner bottom-left" /><div className="screen-corner bottom-right" />
       </div>
