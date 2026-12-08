@@ -239,55 +239,180 @@ function drawChest(ctx: Ctx, chest: ChestData, next: boolean, time: number, prev
 }
 
 // All sprite coordinates are local. Its world position is applied only by the caller.
-function drawPlayer(ctx: Ctx, dir: Direction, moving: boolean, frame: number, time: number) {
-  const step = moving ? Math.sin(time / 62 + frame) * 3 : 0;
-  ctx.fillStyle = 'rgba(1,9,15,0.65)';
-  ctx.beginPath(); ctx.ellipse(0, 19, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = 'rgba(126,219,184,0.35)';
-  ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.ellipse(0, 19, 20, 8, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.translate(0, moving ? Math.round(Math.abs(step) * -0.5) : 0);
-  rect(ctx, '#07151c', -12, -10, 24, 28);
-  rect(ctx, '#334b56', -9, 7, 7, 11 + step);
-  rect(ctx, '#334b56', 3, 7, 7, 11 - step);
-  rect(ctx, '#091820', -10, 17 + step, 9, 4);
-  rect(ctx, '#091820', 3, 17 - step, 9, 4);
-  rect(ctx, '#6b9b8c', -9, 17 + step, 8, 1);
-  rect(ctx, '#6b9b8c', 3, 17 - step, 8, 1);
-  rect(ctx, '#559c8e', -10, -11, 21, 19);
-  rect(ctx, '#82c1a6', -8, -10, 3, 17);
-  rect(ctx, '#294e4d', 7, -9, 4, 18);
-  rect(ctx, '#d7c79a', -6, -12, 13, 4);
-  rect(ctx, '#26433f', -13, -10, 5, 18 - step);
-  rect(ctx, '#8bb8a0', -13, -10, 4, 10);
-  rect(ctx, '#d2b78b', -13, 2 - step, 4, 5);
-  rect(ctx, '#26433f', 9, -10, 5, 18 + step);
-  rect(ctx, '#8bb8a0', 10, -10, 4, 10);
-  rect(ctx, '#d2b78b', 10, 2 + step, 4, 5);
-  rect(ctx, '#09171e', -10, -29, 20, 18);
-  rect(ctx, '#d6bc8f', -8, -26, 16, 13);
-  rect(ctx, '#393b34', -10, -29, 20, 8);
-  rect(ctx, '#4e5141', -7, -32, 14, 5);
-  rect(ctx, '#73715a', -7, -31, 11, 2);
-  if (dir === 'up') {
-    rect(ctx, '#3b453b', -9, -25, 18, 13);
-    rect(ctx, '#6b7160', -7, -25, 3, 9);
-    rect(ctx, '#c2a16a', -7, -7, 15, 18);
-    rect(ctx, '#7b7551', -7, -5, 15, 3);
-    rect(ctx, '#e2c48c', -4, -6, 9, 2);
-    rect(ctx, '#8f8258', -5, 4, 11, 5);
-  } else if (dir === 'left' || dir === 'right') {
-    const side = dir === 'left' ? -1 : 1;
-    rect(ctx, '#1b2a29', side === -1 ? -8 : 4, -22, 3, 3);
-    rect(ctx, '#bb9a6b', side === -1 ? 6 : -10, -8, 7, 18);
-    rect(ctx, '#e1bd89', side === -1 ? -11 : 8, -19, 3, 4);
+function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number, time: number) {
+  const side = dir === 'left' || dir === 'right';
+  const back = dir === 'up';
+  const swing = Math.round(Math.sin(phase) * 3 * walk);
+  const leftLift = Math.round(Math.max(0, Math.sin(phase)) * 2 * walk);
+  const rightLift = Math.round(Math.max(0, -Math.sin(phase)) * 2 * walk);
+  const sway = Math.round(Math.sin(phase) * walk);
+  const breath = walk < 0.15 && Math.sin(time / 650) > 0.5 ? -1 : 0;
+  const bodyBob = Math.round(-Math.abs(Math.sin(phase)) * walk) + breath;
+
+  ctx.save();
+  if (dir === 'left') ctx.scale(-1, 1);
+
+  // Boots remain at the same ground line when planted; their stride is driven
+  // by distance travelled, rather than a timer unrelated to movement.
+  const leg = (x: number, offset: number, lift: number, far: boolean) => {
+    const dx = side ? offset : Math.round(offset / 3);
+    const px = x + dx;
+    // Tapered trousers, turned cuff and a stepped leather boot silhouette.
+    rect(ctx, '#102329', px, 6, 7, 9 - lift);
+    rect(ctx, far ? '#30474b' : '#496561', px + 1, 7, 5, 7 - lift);
+    rect(ctx, far ? '#405653' : '#718477', px + 1, 8, 2, 4 - lift);
+    rect(ctx, '#283d3c', px + 4, 10, 1, 3 - lift);
+    rect(ctx, '#768070', px + 1, 12 - lift, 4, 1);
+    rect(ctx, '#162a29', px, 14 - lift, 7, 3);
+    rect(ctx, '#172422', px - (side ? 0 : 1), 16 - lift, side ? 9 : 8, 3);
+    rect(ctx, '#4e5240', px + 1, 14 - lift, 5, 3);
+    rect(ctx, '#796e50', px + 1, 15 - lift, side ? 7 : 5, 2);
+    rect(ctx, '#b09a6b', px + 2, 15 - lift, 3, 1);
+    rect(ctx, '#24312b', px - (side ? 0 : 1), 18 - lift, side ? 9 : 8, 1);
+  };
+  if (side) {
+    leg(-4, -swing, rightLift, true);
+    leg(-3, swing, leftLift, false);
   } else {
-    rect(ctx, '#172728', -5, -22, 3, 3);
-    rect(ctx, '#172728', 3, -22, 3, 3);
-    rect(ctx, '#ab8e69', -2, -16, 5, 2);
-    rect(ctx, '#c6b989', -1, -6, 2, 13);
-    rect(ctx, '#d8c48b', -6, -5, 4, 2);
+    leg(-8, swing, leftLift, false);
+    leg(1, -swing, rightLift, true);
   }
+
+  ctx.save();
+  ctx.translate(sway, bodyBob);
+
+  // A layered leather-and-canvas backpack, behind the silhouette in profile.
+  const pack = (x: number, y: number, narrow: boolean) => {
+    const w = narrow ? 8 : 16;
+    // Stepped outline and offset planes suggest a rounded canvas pack.
+    rect(ctx, '#172a28', x + 2, y - 2, w - 4, 2);
+    rect(ctx, '#172a28', x + 1, y, w - 2, 1);
+    rect(ctx, '#172a28', x, y + 1, w, 14);
+    rect(ctx, '#172a28', x + 1, y + 15, w - 2, 2);
+    rect(ctx, '#625d45', x + 1, y + 2, w - 2, 13);
+    rect(ctx, '#8d7954', x + 2, y + 1, w - 4, 14);
+    rect(ctx, '#b49b6b', x + 2, y + 2, w - 5, 9);
+    rect(ctx, '#d0b884', x + 3, y + 2, w - 6, 2);
+    rect(ctx, '#746448', x + w - 3, y + 4, 1, 9);
+    rect(ctx, '#6b5d42', x + 1, y + 5, w - 2, 2);
+    rect(ctx, '#a68f63', x + 2, y + 5, w - 4, 1);
+    rect(ctx, '#e0c994', x + Math.floor(w / 2) - 1, y + 5, 2, 3);
+    rect(ctx, '#514c39', x + 2, y + 10, w - 4, 5);
+    rect(ctx, '#99835b', x + 3, y + 10, w - 6, 3);
+    rect(ctx, '#c3a978', x + 3, y + 10, w - 6, 1);
+    rect(ctx, '#d0bb8d', x + 2, y - 2, w - 4, 2);
+    rect(ctx, '#766849', x + 3, y - 2, 1, 2);
+    rect(ctx, '#766849', x + w - 4, y - 2, 1, 2);
+  };
+  if (side) pack(-13 - Math.round(sway / 2), -12, true);
+
+  // Tunic, scarf and belt: dark outline, midtone and lit pixel edges.
+  rect(ctx, '#102b2e', -7, -14, 14, 1);
+  rect(ctx, '#102b2e', -9, -13, 18, 18);
+  rect(ctx, '#102b2e', -8, 5, 16, 4);
+  rect(ctx, '#326c64', -8, -12, 16, 17);
+  rect(ctx, '#559c8e', -7, -11, 13, 14);
+  rect(ctx, '#82bda4', -6, -11, 6, 2);
+  rect(ctx, '#76b4a0', -7, -9, 2, 7);
+  rect(ctx, '#3a7d71', 4, -9, 3, 13);
+  // Short broken strokes describe fabric folds, rather than flat panels.
+  rect(ctx, '#3b7a70', -6, -3, 2, 1);
+  rect(ctx, '#3b7a70', -5, -2, 3, 1);
+  rect(ctx, '#78b19b', 2, -5, 2, 1);
+  rect(ctx, '#2d655d', 3, 1, 3, 1);
+  rect(ctx, '#79aa91', -6, 2, 3, 1);
+  rect(ctx, '#204b49', -8, 4, 16, 3);
+  rect(ctx, '#a18b5e', -7, 4, 14, 2);
+  rect(ctx, '#e0cb94', -1, 4, 3, 2);
+  rect(ctx, '#1c4542', -8, 7, 16, 2);
+  rect(ctx, '#a9946b', -5, -13, 10, 3);
+  rect(ctx, '#dfc998', -4, -13, 8, 2);
+  if (!back) {
+    rect(ctx, '#c0aa7b', -7, -10, 2, 12);
+    rect(ctx, '#786d4c', -5, -7, 2, 3);
+    rect(ctx, '#d6bb87', -4, -6, 2, 1);
+    rect(ctx, '#c0aa7b', 5, -10, 2, 10);
+    rect(ctx, '#d6c599', -1, -8, 2, 2);
+    rect(ctx, '#b3c5a5', 0, -3, 1, 2);
+    rect(ctx, '#b3c5a5', 0, 1, 1, 1);
+  }
+
+  // Arms counter-swing with the corresponding legs. All coordinates are
+  // quantized to whole canvas pixels to preserve the hand-drawn pixel style.
+  const arm = (x: number, offset: number, far: boolean) => {
+    const dx = side ? offset : Math.round(offset / 3);
+    const dy = side ? 0 : -offset;
+    rect(ctx, '#173735', x + dx, -11, 5, 12 + dy);
+    rect(ctx, far ? '#39776c' : '#68a894', x + dx + 1, -10, 3, 8 + dy);
+    rect(ctx, far ? '#4c8879' : '#8dc1a8', x + dx + 1, -9, 2, 2);
+    rect(ctx, '#3a766a', x + dx + 2, -4 + Math.round(dy / 2), 2, 1);
+    rect(ctx, '#2d5c52', x + dx, 0 + dy, 5, 3);
+    rect(ctx, '#b89a73', x + dx + 1, 3 + dy, 4, 4);
+    rect(ctx, '#e1c399', x + dx + 1, 3 + dy, 3, 2);
+    rect(ctx, '#91785e', x + dx + 2, 6 + dy, 3, 1);
+  };
+  if (side) {
+    arm(-5, swing, true);
+    arm(3, -swing, false);
+  } else {
+    arm(-13, -swing, false);
+    arm(8, swing, true);
+  }
+  if (back) pack(-8 + Math.round(-sway / 2), -11, false);
+
+  // Neck and expressive face, framed by a swept, multi-tone hairstyle.
+  rect(ctx, '#20302c', -7, -15, 14, 3);
+  rect(ctx, '#bd9e78', -3, -16, 6, 4);
+  rect(ctx, '#e0c398', -2, -16, 4, 2);
+  // Stepped silhouette avoids a square head and gives the hair a crown.
+  rect(ctx, '#202c29', -7, -30, 14, 15);
+  rect(ctx, '#202c29', -8, -28, 16, 11);
+  rect(ctx, '#202c29', -6, -15, 12, 2);
+  rect(ctx, '#b99a75', -9, -23, 2, 5);
+  rect(ctx, '#b99a75', 7, -23, 2, 5);
+  rect(ctx, '#d8bc91', -7, -27, 14, 12);
+  rect(ctx, '#e7cda1', -6, -25, 11, 7);
+  rect(ctx, '#bc9d78', -6, -16, 12, 2);
+  rect(ctx, '#25312d', -8, -29, 16, 4);
+  rect(ctx, '#25312d', -7, -31, 14, 3);
+  rect(ctx, '#25312d', -5, -33, 10, 3);
+  rect(ctx, '#414a3b', -7, -30, 14, 4);
+  rect(ctx, '#59604a', -5, -32, 9, 3);
+  rect(ctx, '#7a795b', -4, -31, 5, 1);
+  rect(ctx, '#687058', -7, -29, 3, 1);
+  rect(ctx, '#30392f', 5, -29, 2, 3);
+  rect(ctx, '#3b4236', -9, -27, 4, 4);
+  rect(ctx, '#3b4236', 5, -27, 4, 4);
+  if (back) {
+    rect(ctx, '#343e34', -8, -27, 16, 11);
+    rect(ctx, '#4d5743', -7, -27, 4, 8);
+    rect(ctx, '#5f654c', -5, -28, 7, 2);
+    rect(ctx, '#26352e', 5, -26, 3, 9);
+    rect(ctx, '#58634b', -3, -19, 5, 2);
+  } else if (side) {
+    rect(ctx, '#394337', -7, -26, 5, 7);
+    rect(ctx, '#53604a', -6, -27, 4, 4);
+    rect(ctx, '#705b49', 3, -23, 3, 1);
+    rect(ctx, '#1d302e', 4, -22, 2, 3);
+    rect(ctx, '#e8e0c3', 5, -22, 1, 1);
+    rect(ctx, '#e2c69b', 7, -21, 2, 3);
+    rect(ctx, '#a47f65', 5, -16, 3, 1);
+  } else {
+    rect(ctx, '#41483a', -7, -27, 5, 3);
+    rect(ctx, '#41483a', 1, -27, 6, 2);
+    rect(ctx, '#725b4b', -5, -23, 3, 1);
+    rect(ctx, '#725b4b', 2, -23, 3, 1);
+    rect(ctx, '#1d302e', -5, -22, 3, 3);
+    rect(ctx, '#1d302e', 2, -22, 3, 3);
+    rect(ctx, '#e8e0c3', -4, -22, 1, 1);
+    rect(ctx, '#e8e0c3', 3, -22, 1, 1);
+    rect(ctx, '#c4a37d', -1, -20, 2, 2);
+    rect(ctx, '#a47f65', -2, -16, 4, 1);
+    rect(ctx, '#e1b99a', -5, -18, 2, 1);
+    rect(ctx, '#e1b99a', 3, -18, 2, 1);
+  }
+  ctx.restore();
+  ctx.restore();
 }
 
 const furniture = MAP_TILES.flatMap((row, r) => row.flatMap((tile, c) => {
@@ -334,6 +459,8 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
     const position = { x: (initial.col + 0.5) * TILE_SIZE, y: (initial.row + 0.5) * TILE_SIZE };
     const camera = { x: position.x, y: position.y };
     let initialized = false;
+    let walkPhase = 0;
+    let walkAmount = 0;
 
     const render = (time: number) => {
       if (disposed) return;
@@ -344,8 +471,14 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
       const targetX = (current.player.col + 0.5) * TILE_SIZE;
       const targetY = (current.player.row + 0.5) * TILE_SIZE;
       const lerp = 1 - Math.exp(-dt / 36);
+      const previousX = position.x;
+      const previousY = position.y;
       position.x += (targetX - position.x) * lerp;
       position.y += (targetY - position.y) * lerp;
+      const distance = Math.hypot(position.x - previousX, position.y - previousY);
+      walkPhase += distance / 5;
+      const walking = distance / dt > 0.025 ? 1 : 0;
+      walkAmount += (walking - walkAmount) * (1 - Math.exp(-dt / 70));
       const viewW = width / zoom;
       const viewH = height / zoom;
       const cx = viewW >= WORLD_WIDTH ? WORLD_WIDTH / 2 : clamp(position.x, viewW / 2 - 20, WORLD_WIDTH - viewW / 2 + 20);
@@ -388,7 +521,7 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
         ctx.save();
         // World coordinates are applied once; drawPlayer never receives col/row.
         ctx.translate(Math.round(position.x), Math.round(position.y));
-        drawPlayer(ctx, current.player.dir, current.player.moving, current.player.frame, time);
+        drawPlayer(ctx, current.player.dir, walkPhase, walkAmount, time);
         ctx.restore();
       } });
       layers.sort((a, b) => a.depth - b.depth).forEach(layer => layer.draw());
