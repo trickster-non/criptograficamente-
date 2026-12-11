@@ -99,7 +99,7 @@ export default function Game() {
     () => (openChest ? guideTo(openChest.col, openChest.row, INITIAL_CHESTS.find(c => c.id === openChest.id + 1)) : null),
     [openChest],
   );
-  const { playStep, playChestOpen, playWindowClose, playClick, startMusic } = useGameAudio();
+  const { playStep, playChestOpen, playWindowClose, playClick } = useGameAudio();
 
   const moveTimeoutRef = useRef<number | null>(null);
   const queueTimeoutRef = useRef<number | null>(null);
@@ -200,8 +200,7 @@ export default function Game() {
   const handleStart = useCallback(() => {
     screenRef.current = 'game';
     setScreen('game');
-    void startMusic().catch(() => undefined);
-  }, [startMusic]);
+  }, []);
 
   useEffect(() => {
     if (screen !== 'title') return;

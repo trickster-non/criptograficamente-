@@ -307,12 +307,12 @@ try {
   assert.ok(exitArrow.visible && exitArrow.g > 150, `Seta do portal ausente: ${JSON.stringify(exitArrow)}`);
   report('After chest 10, the arrow points to the exit portal', exitArrow);
 
-  // Volume fixo e alto por padrão (quem regula é o aparelho) + trilha e sfx reais.
+  // Volume fixo e alto por padrão (quem regula é o aparelho) + efeitos reais.
   const audio = await page.evaluate(() => window.__audioContexts.map(a => ({ state: a.ctx.state, oscillators: a.oscillators, noiseSources: a.buffers, gain: a.gains[0].gain.value })));
   assert.equal(audio[0].state, 'running');
   assert.ok(audio[0].oscillators > 100 && audio[0].noiseSources > 100, `Poucos nós de áudio: ${JSON.stringify(audio)}`);
   assert.ok(audio[0].gain > 0.5, `Master gain baixo demais: ${audio[0].gain}`);
-  report('Real Web Audio: trilha, passos e sons de baú, volume pelo aparelho', { audio });
+  report('Real Web Audio: passos e sons de baú, volume pelo aparelho', { audio });
 
   // Teclado continua funcionando depois de usar um botão do D-pad.
   await page.getByRole('button', { name: 'Ação: interagir' }).focus();
