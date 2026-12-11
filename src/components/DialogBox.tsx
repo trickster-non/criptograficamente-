@@ -43,9 +43,9 @@ function ArticleBlock({
 
   useEffect(() => {
     const total = text.length;
-    // Ritmo calmo de digitação: blocos curtos num pulso natural; os longos
-    // nunca passam de ~3s, sem pausas entre frases.
-    const charsPerSecond = Math.max(160, total / 3);
+    // Ritmo calmo de máquina de escrever: blocos curtos num pulso natural;
+    // os longos nunca passam de ~6s, sem pausas entre frases.
+    const charsPerSecond = Math.max(75, total / 6);
     const startedAt = performance.now();
     let raf = requestAnimationFrame(function tick(now) {
       const chars = Math.min(total, Math.floor(((now - startedAt) / 1000) * charsPerSecond));
@@ -163,7 +163,8 @@ export default function DialogBox({
   };
 
   const handleKeyDownCapture = (e: React.KeyboardEvent) => {
-    if (!isTyping() || e.key === 'Escape') return;
+    // Repetição de tecla (segurar a tecla que abriu o baú) não pula a digitação.
+    if (!isTyping() || e.key === 'Escape' || e.repeat) return;
     e.preventDefault();
     e.stopPropagation();
     skipTypingRef.current();
