@@ -71,8 +71,9 @@ export default function TypedBlock({ text, blockIndex, skipRef }: Props) {
 
   useEffect(() => {
     if (total <= 0) { setTyping(false); return; }
-    // Blocos curtos saem num pulso natural; os longos nunca passam de ~6s.
-    const charsPerSecond = Math.max(75, total / 6);
+    // Ritmo calmo, de acompanhar frase por frase: blocos curtos num pulso
+    // natural; os longos nunca passam de ~10s.
+    const charsPerSecond = Math.max(45, total / 10);
     const startedAt = performance.now();
     let raf = requestAnimationFrame(function tick(now) {
       const chars = Math.min(total, Math.floor(((now - startedAt) / 1000) * charsPerSecond));
