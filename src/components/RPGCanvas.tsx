@@ -250,9 +250,10 @@ export interface PlayerMotion {
 
 // All sprite coordinates are local. Its world position is applied only by the caller.
 // Stylish agent in a charcoal suit and burgundy tie, sunglasses and medium
-// light-brown hair that keeps the spring follow-through. Every view shows a
-// real gait: legs stride in profile, alternate foot-lifts face forward and to
-// the back, and the arms pump against the legs, trailing half a beat behind.
+// light-brown hair with spring follow-through. Every view shows a real gait:
+// legs stride in profile, alternate foot-lifts face forward and to the back,
+// and the arms pump against the legs, trailing half a beat behind. Shading is
+// 16-bit style: upper-left key light, occlusion under overlaps, no flat fills.
 export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number, time: number, motion: PlayerMotion) {
   const side = dir === 'left' || dir === 'right';
   const back = dir === 'up';
@@ -299,6 +300,8 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
   const SKIN = '#e3c39a';
   const SKIN_LIGHT = '#f0d3ac';
   const SKIN_SHAD = '#c39c74';
+  const SKIN_AO = '#c99a72';
+  const CHIN_AO = '#b0805f';
   const MOUTH = '#b07c60';
   const PACK = '#1c1c24';
   const PACK_LIGHT = '#2c2d36';
@@ -318,6 +321,7 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, far ? SUIT_SHAD : SUIT, px, 5, 7, 7 - lift);
     rect(ctx, far ? '#26272f' : SUIT_LIGHT, px + 1, 6, 2, 5 - lift);
     rect(ctx, far ? SUIT_DEEP : SUIT_SHAD, px + 4, 5, 3, 7 - lift);
+    rect(ctx, SUIT_DEEP, px, 11 - lift, 7, 1);
     // Leather shoe: upper with a shine streak, thin sole and heel.
     rect(ctx, far ? '#181820' : SHOE, px + tuck, 12 - lift, 7, 4);
     if (!far) rect(ctx, SHOE_SHINE, px + 1 + tuck, 12 - lift, 2, 1);
@@ -348,11 +352,12 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, PACK_LIGHT, -10, -2, 1, 2);
   }
 
-  // In front view the nape shows between the sideburns, behind the collar.
+  // Front nape: a dark underlayer sits behind the swaying strands so the
+  // motion never opens a hole down to the background.
   if (!side && !back) {
+    rect(ctx, HAIR_DEEP, -9, -21, 18, 4);
     rect(ctx, HAIR, -5 + hairTip, -21, 10, 4);
     rect(ctx, HAIR_MID, -2 + hairWhip, -20, 3, 2);
-    rect(ctx, HAIR_DEEP, -5 + hairTip, -18, 10, 1);
   }
 
   // Charcoal suit jacket: minimal lapels, white shirt V and a burgundy tie.
@@ -364,18 +369,26 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
   rect(ctx, SUIT_DEEP, -5, -6, 3, 1);
   rect(ctx, SUIT_DEEP, 2, -2, 3, 1);
   rect(ctx, SUIT_LIGHT, -6, -1, 3, 1);
+  if (!side) {
+    // The hanging arms cast a soft shadow column onto the jacket edges.
+    rect(ctx, SUIT_DEEP, -8, -11, 1, 12);
+    rect(ctx, SUIT_DEEP, 7, -11, 1, 12);
+  }
   if (!back) {
     // Shirt V narrowing under the knot, tie blade running down the middle.
-    rect(ctx, SHIRT, -3, -14, 6, 4);
+    rect(ctx, SHIRT, -3, -13, 6, 3);
     rect(ctx, SHIRT, -2, -10, 4, 2);
-    rect(ctx, SHIRT_SHAD, -2, -9, 4, 1);
-    rect(ctx, TIE, -1, -13, 2, 5);
-    rect(ctx, TIE_LIGHT, -1, -13, 1, 3);
-    // Lapels frame the opening.
-    rect(ctx, SUIT_LIGHT, -4, -14, 1, 5);
-    rect(ctx, SUIT_LIGHT, 3, -14, 1, 5);
-    rect(ctx, SUIT_LIGHT, -3, -9, 1, 2);
-    rect(ctx, SUIT_LIGHT, 2, -9, 1, 2);
+    rect(ctx, SHIRT_SHAD, -2, -8, 4, 1);
+    rect(ctx, TIE, -1, -11, 2, 5);
+    rect(ctx, TIE_DARK, 1, -11, 1, 5);
+    rect(ctx, TIE_LIGHT, -1, -11, 1, 3);
+    // Shirt recedes behind the lapels; the lapel edges catch the key light.
+    rect(ctx, SHIRT_SHAD, -3, -13, 1, 4);
+    rect(ctx, SHIRT_SHAD, 2, -13, 1, 4);
+    rect(ctx, SUIT_LIGHT, -4, -13, 1, 5);
+    rect(ctx, SUIT_LIGHT, 3, -13, 1, 5);
+    rect(ctx, SUIT_LIGHT, -3, -8, 1, 2);
+    rect(ctx, SUIT_LIGHT, 2, -8, 1, 2);
     rect(ctx, SUIT_LIGHT, 0, -5, 1, 1);
     rect(ctx, SUIT_LIGHT, 0, -3, 1, 1);
   } else {
@@ -387,9 +400,10 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
   }
   if (side) {
     // Shirt sliver and tie edge peeking at the front of the jacket.
-    rect(ctx, SUIT_LIGHT, 4, -14, 1, 6);
-    rect(ctx, SHIRT, 5, -14, 2, 4);
-    rect(ctx, TIE, 5, -13, 1, 4);
+    rect(ctx, SUIT_LIGHT, 4, -13, 1, 5);
+    rect(ctx, SHIRT, 5, -13, 2, 3);
+    rect(ctx, TIE, 5, -11, 1, 4);
+    rect(ctx, TIE_DARK, 6, -11, 1, 4);
   }
   // Jacket hem and trouser waist.
   rect(ctx, SUIT_DEEP, -8, 2, 16, 2);
@@ -403,13 +417,16 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     const inward = x < 0 ? 1 : -1;
     const dx = side ? offset : Math.round(offset / 3) + (offset > 1 ? inward : offset < -1 ? -inward : 0);
     const dy = side ? 0 : -offset;
-    rect(ctx, far ? SUIT_DEEP : SUIT_SHAD, x + dx, -11, 5, 11 + dy - lift);
-    rect(ctx, far ? SUIT_SHAD : SUIT, x + dx + 1, -11, 4, 10 + dy - lift);
+    const h = 11 + dy - lift;
+    rect(ctx, far ? SUIT_DEEP : SUIT_SHAD, x + dx, -11, 5, h);
+    rect(ctx, far ? SUIT_SHAD : SUIT, x + dx + 1, -11, 4, h);
     if (!far) rect(ctx, SUIT_LIGHT, x + dx + 1, -10, 1, 3);
+    rect(ctx, far ? SUIT_DEEP : SUIT_SHAD, x + dx + 4, -11, 1, h);
     rect(ctx, far ? SHIRT_SHAD : SHIRT, x + dx, dy - lift, 5, 1);
+    rect(ctx, CHIN_AO, x + dx + 1, dy + 1 - lift, 3, 1);
     rect(ctx, SKIN_SHAD, x + dx + 1, dy + 1 - lift, 3, 3);
-    rect(ctx, SKIN, x + dx + 1, dy + 1 - lift, 3, 2);
-    if (!far) rect(ctx, SKIN_LIGHT, x + dx + 1, dy + 1 - lift, 2, 1);
+    rect(ctx, SKIN, x + dx + 1, dy + 2 - lift, 3, 2);
+    if (!far) rect(ctx, SKIN_LIGHT, x + dx + 1, dy + 2 - lift, 2, 1);
   };
   if (side) {
     arm(-5, armSwing, armLift(0), true);
@@ -433,90 +450,121 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
   ctx.save();
   ctx.translate(side ? leanX : 0, motion.nod);
 
-  // Neck, shirt collar and tie knot sit with the head so the chin stays clean.
-  rect(ctx, SKIN_SHAD, -1, -16, 2, 3);
-  rect(ctx, SKIN, -1, -16, 2, 2);
-  rect(ctx, SUIT_SHAD, -5, -15, 10, 2);
-  rect(ctx, SHIRT, -3, -15, 6, 2);
-  rect(ctx, SHIRT_SHAD, -3, -13, 6, 1);
-  rect(ctx, TIE_DARK, -1, -15, 2, 3);
-  rect(ctx, TIE_LIGHT, -1, -15, 1, 1);
+  // Neck and raised collar sides rise from the shoulders to the hairline, so
+  // no view can ever see through the sprite between hair and jacket.
+  rect(ctx, SKIN_SHAD, -3, -18, 6, 6);
+  rect(ctx, SKIN, -2, -16, 4, 2);
+  rect(ctx, CHIN_AO, -3, -17, 6, 1);
+  rect(ctx, SUIT_SHAD, -8, -18, 5, 6);
+  rect(ctx, SUIT_SHAD, 4, -18, 5, 6);
+  rect(ctx, SUIT, -8, -17, 2, 4);
+  rect(ctx, SUIT_LIGHT, -8, -17, 1, 4);
+  rect(ctx, SUIT_SHAD, 7, -17, 2, 4);
+  // Shirt collar and tie knot sit with the head; the band casts a soft shadow.
+  rect(ctx, SUIT_SHAD, -5, -14, 10, 3);
+  rect(ctx, SHIRT, -3, -14, 6, 2);
+  rect(ctx, SHIRT_SHAD, -3, -12, 6, 1);
+  rect(ctx, TIE_DARK, -1, -14, 2, 3);
+  rect(ctx, TIE_LIGHT, -1, -14, 1, 1);
+  rect(ctx, SUIT_DEEP, -5, -11, 10, 1);
 
   if (back) {
-    // Medium hair: rounded crown, full mass to the nape, tapered swaying tips.
+    // Medium hair: rounded crown, full mass to the nape, tapered swaying tips
+    // over a dark underlayer.
     rect(ctx, HAIR_DEEP, -5 + hairTop, -35, 10, 1);
     rect(ctx, HAIR, -6 + hairTop, -34, 12, 2);
     rect(ctx, HAIR, -8 + hairTop, -32, 16, 4);
     rect(ctx, HAIR_SHEEN, -3 + hairTop, -34, 5, 1);
     rect(ctx, HAIR_SHEEN, -5 + hairTop, -33, 2, 1);
+    rect(ctx, HAIR_DEEP, -9, -21, 18, 3);
     rect(ctx, HAIR, -9 + hairMid, -28, 18, 6);
     rect(ctx, HAIR_MID, -5 + hairMid, -27, 1, 4);
     rect(ctx, HAIR_MID, 3 + hairMid, -26, 1, 4);
+    rect(ctx, HAIR_SHEEN, -2 + hairMid, -26, 1, 4);
     rect(ctx, HAIR_DEEP, -9 + hairMid, -28, 1, 6);
     rect(ctx, HAIR_DEEP, 8 + hairMid, -28, 1, 6);
-    rect(ctx, HAIR, -8 + hairTip, -23, 16, 3);
-    rect(ctx, HAIR, -6 + hairTip, -21, 5, 2);
-    rect(ctx, HAIR, -1 + hairWhip, -21, 5, 2);
-    rect(ctx, HAIR, 3 + hairTip, -21, 5, 1);
-    rect(ctx, HAIR_DEEP, -1 + hairTip, -21, 1, 2);
-    rect(ctx, HAIR_DEEP, 3 + hairWhip, -21, 1, 2);
-    rect(ctx, HAIR_MID, -4 + hairTip, -20, 1, 1);
-    rect(ctx, HAIR_MID, 1 + hairWhip, -20, 1, 1);
+    rect(ctx, HAIR, -8 + hairTip, -23, 16, 5);
+    rect(ctx, HAIR, -6 + hairTip, -21, 5, 4);
+    rect(ctx, HAIR, -1 + hairWhip, -21, 5, 4);
+    rect(ctx, HAIR, 3 + hairTip, -21, 5, 3);
+    rect(ctx, HAIR_DEEP, -1 + hairTip, -21, 1, 3);
+    rect(ctx, HAIR_DEEP, 3 + hairWhip, -21, 1, 3);
+    rect(ctx, HAIR_MID, -4 + hairTip, -20, 1, 2);
+    rect(ctx, HAIR_MID, 1 + hairWhip, -20, 1, 2);
   }
 
   if (!side && !back) {
-    // Face under slim black sunglasses with cool glints.
-    rect(ctx, SKIN_SHAD, -7, -27, 14, 12);
-    rect(ctx, SKIN, -6, -26, 12, 10);
-    rect(ctx, SKIN_LIGHT, -4, -25, 6, 3);
-    rect(ctx, SKIN_SHAD, 4, -23, 2, 5);
-    rect(ctx, SKIN_SHAD, -6, -17, 12, 1);
-    rect(ctx, SKIN_SHAD, -1, -20, 2, 1);
-    rect(ctx, MOUTH, -1, -18, 2, 1);
-    rect(ctx, GLASS, -6, -23, 5, 3);
-    rect(ctx, GLASS, 2, -23, 5, 3);
-    rect(ctx, GLASS, -1, -22, 2, 1);
-    rect(ctx, GLASS_GLINT, -5, -23, 2, 1);
-    rect(ctx, GLASS_GLINT, 3, -23, 2, 1);
-    rect(ctx, GLASS, -8, -22, 2, 1);
-    rect(ctx, GLASS, 6, -22, 2, 1);
+    // Face: rounded skull, tapered jaw and a defined chin under the glasses.
+    rect(ctx, SKIN_SHAD, -7, -28, 14, 9);
+    rect(ctx, SKIN_SHAD, -6, -19, 12, 2);
+    rect(ctx, SKIN_SHAD, -4, -17, 8, 1);
+    rect(ctx, SKIN, -6, -27, 12, 8);
+    rect(ctx, SKIN, -5, -19, 10, 2);
+    rect(ctx, SKIN, -3, -17, 6, 1);
+    rect(ctx, SKIN_LIGHT, -4, -26, 6, 3);
+    rect(ctx, SKIN_LIGHT, -1, -19, 2, 2);
+    rect(ctx, SKIN_AO, -6, -26, 12, 1);
+    rect(ctx, SKIN_SHAD, -7, -21, 1, 4);
+    rect(ctx, SKIN_SHAD, 5, -21, 1, 4);
+    rect(ctx, SKIN_AO, -5, -19, 1, 2);
+    rect(ctx, SKIN_AO, 4, -19, 1, 2);
+    rect(ctx, SKIN_SHAD, -1, -21, 2, 1);
+    rect(ctx, MOUTH, -1, -19, 2, 1);
+    // Slim black sunglasses with cool glints.
+    rect(ctx, GLASS, -6, -24, 5, 3);
+    rect(ctx, GLASS, 2, -24, 5, 3);
+    rect(ctx, GLASS, -1, -23, 2, 1);
+    rect(ctx, GLASS_GLINT, -5, -24, 2, 1);
+    rect(ctx, GLASS_GLINT, 3, -24, 2, 1);
+    rect(ctx, GLASS, -8, -23, 2, 1);
+    rect(ctx, GLASS, 6, -23, 2, 1);
     // Rounded crown in three steps, thin curved sheen streaks.
     rect(ctx, HAIR_DEEP, -5 + hairTop, -35, 10, 1);
     rect(ctx, HAIR, -6 + hairTop, -34, 12, 2);
     rect(ctx, HAIR, -8 + hairTop, -32, 16, 4);
     rect(ctx, HAIR_SHEEN, -3 + hairTop, -34, 5, 1);
     rect(ctx, HAIR_SHEEN, -5 + hairTop, -33, 2, 1);
+    rect(ctx, HAIR_SHEEN, -1 + hairTop, -32, 3, 1);
     rect(ctx, HAIR_MID, 3 + hairTop, -33, 3, 2);
+    rect(ctx, HAIR_MID, -7 + hairTop, -31, 1, 3);
     // Fringe with a side part at x = 2; the left sweep dips one pixel lower.
     rect(ctx, HAIR, -8 + hairTop, -28, 16, 2);
     rect(ctx, HAIR, -8 + hairTop, -26, 10, 1);
     rect(ctx, HAIR_DEEP, 4 + hairTop, -27, 4, 1);
     rect(ctx, HAIR_MID, -6 + hairTop, -27, 4, 1);
     // Short sides over the ears and sideburns down the jaw — medium length.
-    rect(ctx, HAIR, -9 + hairMid, -28, 3, 6);
+    rect(ctx, HAIR_DEEP, -8, -23, 2, 6);
+    rect(ctx, HAIR_DEEP, 6, -23, 2, 6);
+    rect(ctx, HAIR, -9 + hairMid, -28, 3, 9);
     rect(ctx, HAIR_MID, -8 + hairMid, -27, 1, 3);
-    rect(ctx, HAIR, -8 + hairTip, -23, 2, 4);
-    rect(ctx, HAIR_DEEP, -8 + hairTip, -21, 1, 2);
-    rect(ctx, HAIR, 6 + hairMid, -28, 3, 6);
+    rect(ctx, HAIR, -8 + hairTip, -23, 2, 6);
+    rect(ctx, HAIR, 6 + hairMid, -28, 3, 9);
     rect(ctx, HAIR_MID, 7 + hairMid, -26, 1, 3);
-    rect(ctx, HAIR, 6 + hairTip, -23, 2, 4);
-    rect(ctx, HAIR_DEEP, 7 + hairTip, -21, 1, 2);
+    rect(ctx, HAIR, 6 + hairTip, -23, 2, 6);
+    rect(ctx, HAIR_DEEP, -8 + hairTip, -19, 2, 1);
+    rect(ctx, HAIR_DEEP, 6 + hairTip, -19, 2, 1);
   }
 
   if (side) {
-    // Profile: nose forward, sunglasses wrapping the face edge.
-    rect(ctx, SKIN_SHAD, -4, -27, 11, 12);
-    rect(ctx, SKIN, -3, -26, 10, 10);
-    rect(ctx, SKIN_LIGHT, 0, -25, 5, 3);
-    rect(ctx, SKIN_SHAD, -4, -21, 2, 4);
-    rect(ctx, SKIN_SHAD, -3, -17, 7, 1);
-    rect(ctx, SKIN, 6, -21, 2, 1);
-    rect(ctx, SKIN, 7, -20, 2, 2);
-    rect(ctx, SKIN_SHAD, 7, -18, 1, 1);
-    rect(ctx, MOUTH, 5, -18, 2, 1);
-    rect(ctx, GLASS, 1, -23, 5, 3);
-    rect(ctx, GLASS_GLINT, 2, -23, 1, 1);
-    rect(ctx, GLASS, -3, -22, 4, 1);
+    // Profile: tapered jaw, nose forward, sunglasses wrapping the face edge.
+    rect(ctx, SKIN_SHAD, -4, -28, 11, 9);
+    rect(ctx, SKIN_SHAD, -3, -19, 10, 2);
+    rect(ctx, SKIN_SHAD, 0, -17, 7, 1);
+    rect(ctx, SKIN, -3, -27, 9, 8);
+    rect(ctx, SKIN, -2, -19, 8, 2);
+    rect(ctx, SKIN, 1, -17, 5, 1);
+    rect(ctx, SKIN_LIGHT, 0, -26, 5, 3);
+    rect(ctx, SKIN_AO, -3, -26, 9, 1);
+    rect(ctx, SKIN_SHAD, -4, -22, 2, 4);
+    rect(ctx, SKIN_AO, 3, -19, 3, 1);
+    rect(ctx, SKIN, 6, -22, 2, 1);
+    rect(ctx, SKIN, 7, -21, 2, 2);
+    rect(ctx, SKIN_SHAD, 7, -19, 1, 1);
+    rect(ctx, MOUTH, 5, -19, 2, 1);
+    // Slim black sunglasses: lens at the face edge, temple arm to the ear.
+    rect(ctx, GLASS, 1, -24, 5, 3);
+    rect(ctx, GLASS_GLINT, 2, -24, 1, 1);
+    rect(ctx, GLASS, -3, -23, 4, 1);
     // Rounded crown shifted forward, thin sheen following the curve.
     rect(ctx, HAIR_DEEP, -3 + hairTop, -35, 9, 1);
     rect(ctx, HAIR, -5 + hairTop, -34, 13, 2);
@@ -524,13 +572,17 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, HAIR_SHEEN, -1 + hairTop, -34, 4, 1);
     rect(ctx, HAIR_SHEEN, -3 + hairTop, -33, 2, 1);
     rect(ctx, HAIR_MID, 3 + hairTop, -33, 3, 2);
+    rect(ctx, HAIR_MID, -6 + hairTop, -31, 1, 3);
     // Fringe sweeps toward the face; the sideburn stays beside the ear.
     rect(ctx, HAIR, -2 + hairTop, -28, 9, 2);
     rect(ctx, HAIR, -4 + hairTop, -27, 5, 1);
     rect(ctx, HAIR_DEEP, 3 + hairTop, -27, 4, 1);
+    rect(ctx, HAIR_DEEP, -1, -24, 3, 5);
     rect(ctx, HAIR, -1 + hairMid, -28, 3, 5);
     rect(ctx, HAIR_DEEP, 1 + hairMid, -27, 1, 3);
-    // Mass over the back of the head tapering into the nape, with follow-through.
+    // Mass over the back of the head tapering into the nape, over a dark
+    // underlayer so the follow-through never reveals the background.
+    rect(ctx, HAIR_DEEP, -10, -20, 8, 3);
     rect(ctx, HAIR, -10 + hairMid, -28, 8, 7);
     rect(ctx, HAIR_MID, -8 + hairMid, -26, 1, 4);
     rect(ctx, HAIR_SHEEN, -7 + hairMid, -25, 1, 2);
@@ -538,6 +590,7 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, HAIR, -8 + hairWhip, -19, 4, 3);
     rect(ctx, HAIR_DEEP, -10 + hairTip, -22, 1, 4);
     rect(ctx, HAIR_DEEP, -5 + hairWhip, -19, 1, 3);
+    rect(ctx, HAIR_MID, -7 + hairTip, -20, 1, 2);
   }
 
   ctx.restore();
