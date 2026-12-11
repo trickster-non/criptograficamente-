@@ -35,16 +35,17 @@ function ArticleBlock({
   blockIndex: number;
   skipRef: React.MutableRefObject<() => void>;
 }) {
-  const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [typed, setTyped] = useState(reduced ? text.length : 0);
-  const [typing, setTyping] = useState(!reduced);
+  // A digitação acontece sempre — mesmo com "reduzir movimento" do sistema,
+  // que só desativa as animações via CSS.
+  const [typed, setTyped] = useState(0);
+  const [typing, setTyping] = useState(true);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (reduced) return;
     const total = text.length;
-    // Blocos curtos saem num ritmo natural; os longos nunca passam de ~1.9s.
-    const charsPerSecond = Math.max(320, total / 1.9);
+    // Ritmo fluido de digitação: blocos curtos num pulso natural; os longos
+    // nunca passam de ~1.5s, sem pausas entre frases.
+    const charsPerSecond = Math.max(430, total / 1.5);
     const startedAt = performance.now();
     let raf = requestAnimationFrame(function tick(now) {
       const chars = Math.min(total, Math.floor(((now - startedAt) / 1000) * charsPerSecond));
@@ -55,7 +56,7 @@ function ArticleBlock({
     const skip = () => { cancelAnimationFrame(raf); setTyped(total); setTyping(false); };
     skipRef.current = skip;
     return () => { cancelAnimationFrame(raf); skipRef.current = () => {}; };
-  }, [text, reduced, skipRef]);
+  }, [text, skipRef]);
 
   // Acompanha a linha enquanto ela é digitada.
   useEffect(() => {

@@ -334,6 +334,8 @@ button:disabled { cursor: default; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  /* O cursor do terminal continua piscando: faz parte da leitura digitada. */
+  .term-cursor { animation: term-blink 1.05s steps(1, end) infinite !important; }
 }
 
 [class*="watermark"], [id*="watermark"], a[href*="arena.ai"], .build-with-arena { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
