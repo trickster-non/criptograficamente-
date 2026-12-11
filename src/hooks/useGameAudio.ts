@@ -84,9 +84,9 @@ export function useGameAudio() {
       const sfx = ctx.createGain();
       sfx.gain.value = 1.0;
       sfx.connect(master);
-      // Trilha um pouco mais baixa que os efeitos, para não incomodar.
+      // Trilha só de fundo: audível, mas bem abaixo dos efeitos.
       const music = ctx.createGain();
-      music.gain.value = 0.7;
+      music.gain.value = 0.4;
       music.connect(master);
       ctxRef.current = ctx;
       masterRef.current = master;
@@ -160,11 +160,11 @@ export function useGameAudio() {
     tone(ctx, m, ctx.currentTime, { type: 'square', freq: 520, dur: 0.07, peak: 0.1, attack: 0.004 });
   }, [getCtx]);
 
-  // ── Trilha: hip-hop lento com melodia dark/inspiradora ────────────────────
-  // Laço de 8 compassos (≈24s) em 80 BPM com swing de boom-bap: bumbo e
-  // caixa marcando devagar, colcheias balançando, baixo rodando e um gancho
-  // melódico em lá menor que sobe até o E5 — escuro e tenso, porém esperançoso
-  // e viciante. Tudo sintetizado ao vivo: 100% original, sem royalties.
+  // ── Trilha: piano, pads e strings em dó menor — retrô futurista ───────────
+  // Sem bateria, sem baixo, sem outros instrumentais: apenas os três timbres.
+  // Laço de 8 compassos (≈30s) em 64 BPM: um piano em arpejo contínuo com eco
+  // de fita, pads quentes com deriva lenta e strings em crescendo — fundo
+  // sonoro discreto, misterioso e inspirador. 100% original, sem royalties.
   const startMusic = useCallback(async () => {
     if (startedRef.current) return;
     const ctx = await getCtx();
@@ -172,165 +172,118 @@ export function useGameAudio() {
     if (!ctx || !music || startedRef.current) return;
     startedRef.current = true;
 
-    const BPM = 80;
-    const S16 = 60 / BPM / 4; // semi-colcheia
-    const LOOP = 128; // 8 compassos × 16 semi-colcheias
-    const SWING = 0.35 * S16; // atraso da 2ª metade de cada tempo → swing ~60%
+    const BPM = 64;
+    const STEP = 60 / BPM / 2; // colcheia
+    const LOOP = 64; // 8 compassos × 8 colcheias
 
-    // Eco curto: espaço sem melancolia.
+    // Eco de fita: o toque retrô-futurista do piano.
     const delay = ctx.createDelay(1);
-    delay.delayTime.value = 0.3;
-    const fb = ctx.createGain(); fb.gain.value = 0.22;
-    const dFlt = ctx.createBiquadFilter(); dFlt.type = 'lowpass'; dFlt.frequency.value = 1800;
-    const dOut = ctx.createGain(); dOut.gain.value = 0.4;
+    delay.delayTime.value = 0.47;
+    const fb = ctx.createGain(); fb.gain.value = 0.3;
+    const dFlt = ctx.createBiquadFilter(); dFlt.type = 'lowpass'; dFlt.frequency.value = 2100;
+    const dOut = ctx.createGain(); dOut.gain.value = 0.5;
     delay.connect(dFlt); dFlt.connect(fb); fb.connect(delay); dFlt.connect(dOut); dOut.connect(music);
 
-    // Bus dos acordes: filtro escuro com deriva lenta.
+    // Bus dos pads com deriva lenta de filtro.
     const padBus = ctx.createBiquadFilter();
-    padBus.type = 'lowpass'; padBus.frequency.value = 750; padBus.Q.value = 1.1;
-    const padLfo = ctx.createOscillator(); padLfo.type = 'sine'; padLfo.frequency.value = 0.07;
-    const padLfoG = ctx.createGain(); padLfoG.gain.value = 110;
+    padBus.type = 'lowpass'; padBus.frequency.value = 520; padBus.Q.value = 0.7;
+    const padLfo = ctx.createOscillator(); padLfo.type = 'sine'; padLfo.frequency.value = 0.06;
+    const padLfoG = ctx.createGain(); padLfoG.gain.value = 85;
     padLfo.connect(padLfoG); padLfoG.connect(padBus.frequency);
     padBus.connect(music); padBus.connect(delay);
     padLfo.start(); oscilsRef.current.push(padLfo);
 
-    // Progressão: Am7 → Fmaj7 → Cmaj7 → E7. O G# do E7 puxa a escuridão de
-    // volta ao fim de cada frase — tensão e esperança ao mesmo tempo.
-    const CHORDS = [
-      { root: 45, voices: [57, 60, 64, 67] }, // Am7
-      { root: 41, voices: [53, 57, 60, 64] }, // Fmaj7
-      { root: 36, voices: [55, 60, 64, 71] }, // Cmaj7
-      { root: 40, voices: [52, 56, 59, 62] }, // E7
-    ];
+    // Piano: parciais com decaimento e um clique de martelo.
+    const pianoNote = (m: number, t: number, vel: number) => {
+      const f = midiHz(m);
+      const dur = 2.4;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(vel, t);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      ([[1, 1], [2, 0.32], [3, 0.12], [4.16, 0.05]] as [number, number][]).forEach(([mult, amp], i) => {
+        const o = ctx.createOscillator();
+        o.type = 'sine'; o.frequency.value = f * mult; o.detune.value = i % 2 ? 3 : -3;
+        const g = ctx.createGain(); g.gain.value = amp;
+        o.connect(g); g.connect(out);
+        o.start(t); o.stop(t + dur + 0.05);
+        o.onended = () => { o.disconnect(); g.disconnect(); };
+      });
+      noise(ctx, out, t, { dur: 0.012, peak: 0.22, filter: 'highpass', freq: 1200 });
+      out.connect(music); out.connect(delay);
+    };
 
-    // Gancho melódico (semi-colcheias dentro da frase de 4 compassos).
-    const HOOK = [
-      { s: 0, m: 69, len: 3 }, { s: 4, m: 72, len: 3 }, { s: 8, m: 76, len: 6 },
-      { s: 14, m: 72, len: 2 }, { s: 16, m: 74, len: 3 }, { s: 20, m: 72, len: 3 },
-      { s: 24, m: 69, len: 7 }, { s: 32, m: 67, len: 3 }, { s: 36, m: 71, len: 3 },
-      { s: 40, m: 72, len: 6 }, { s: 46, m: 71, len: 2 }, { s: 48, m: 68, len: 3 },
-      { s: 52, m: 71, len: 3 }, { s: 56, m: 64, len: 7 },
-    ];
-    // Repetição com variação: respira mais e resolve em lá.
-    const HOOK_B = [
-      { s: 0, m: 69, len: 3 }, { s: 4, m: 72, len: 3 }, { s: 8, m: 76, len: 6 },
-      { s: 16, m: 74, len: 3 }, { s: 20, m: 72, len: 3 }, { s: 24, m: 69, len: 7 },
-      { s: 32, m: 67, len: 3 }, { s: 36, m: 71, len: 3 }, { s: 40, m: 72, len: 5 },
-      { s: 46, m: 74, len: 2 }, { s: 48, m: 76, len: 3 }, { s: 52, m: 74, len: 3 },
-      { s: 56, m: 69, len: 7 },
-    ];
-
-    const padNote = (m: number, t: number, dur: number) => {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = -6;
-      const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = midiHz(m); o2.detune.value = 6;
+    // Strings: duas serras desafinadas com vibrato lento e entrada suave.
+    const stringNote = (m: number, t: number, dur: number) => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = -7;
+      const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = midiHz(m); o2.detune.value = 7;
+      const vib = ctx.createOscillator(); vib.type = 'sine'; vib.frequency.value = 4.5;
+      const vibG = ctx.createGain(); vibG.gain.value = 4;
+      vib.connect(vibG); vibG.connect(o.detune); vibG.connect(o2.detune);
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 950;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.05, t + 0.04);
-      g.gain.setValueAtTime(0.05, t + Math.max(0.1, dur - 0.3));
+      g.gain.linearRampToValueAtTime(0.038, t + 1.6);
+      g.gain.setValueAtTime(0.038, t + Math.max(1.8, dur - 1.4));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o.connect(f); o2.connect(f); f.connect(g);
+      g.connect(music); g.connect(delay);
+      o.start(t); o2.start(t); vib.start(t);
+      o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1); vib.stop(t + dur + 0.1);
+      o.onended = () => { o.disconnect(); o2.disconnect(); vib.disconnect(); vibG.disconnect(); f.disconnect(); g.disconnect(); };
+    };
+
+    // Pads: serra + triângulo, entrada muito lenta.
+    const padNote = (m: number, t: number, dur: number) => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = -5;
+      const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = midiHz(m); o2.detune.value = 5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.042, t + 1.9);
+      g.gain.setValueAtTime(0.042, t + Math.max(2.1, dur - 1.6));
       g.gain.linearRampToValueAtTime(0.0001, t + dur);
       o.connect(g); o2.connect(g); g.connect(padBus);
       o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
       o.onended = () => { o.disconnect(); o2.disconnect(); g.disconnect(); };
     };
 
-    /** Golpe de acorde sincopado, no "e" do terceiro tempo. */
-    const stabNote = (m: number, t: number) => {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = -4;
-      const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = midiHz(m); o2.detune.value = 4;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.055, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
-      o.connect(g); o2.connect(g); g.connect(padBus);
-      o.start(t); o2.start(t); o.stop(t + 0.5); o2.stop(t + 0.5);
-      o.onended = () => { o.disconnect(); o2.disconnect(); g.disconnect(); };
-    };
+    // Cifra em dó menor: Cm9 → Abmaj7 → Ebmaj7 → Bbmaj7.
+    // Cada segmento tem 16 colcheias (2 compassos).
+    const SEGS = [
+      { bass: 36, arp: [60, 63, 67, 70, 74, 70, 67, 63], strings: [63, 67, 70], pads: [48, 55, 58] },
+      { bass: 44, arp: [56, 60, 63, 67, 72, 67, 63, 60], strings: [63, 68, 72], pads: [44, 51, 60] },
+      { bass: 39, arp: [63, 67, 70, 74, 75, 74, 70, 67], strings: [63, 67, 70], pads: [51, 58, 62] },
+      { bass: 46, arp: [58, 62, 65, 70, 74, 70, 65, 62], strings: [62, 65, 70], pads: [46, 53, 58] },
+    ];
 
-    const bassNote = (m: number, t: number, dur: number) => {
-      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = midiHz(m);
-      const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = midiHz(m - 12);
-      const sg = ctx.createGain(); sg.gain.value = 0.55;
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.16, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f); sub.connect(sg); sg.connect(f); f.connect(g); g.connect(music);
-      o.start(t); sub.start(t); o.stop(t + dur + 0.05); sub.stop(t + dur + 0.05);
-      o.onended = () => { o.disconnect(); sub.disconnect(); sg.disconnect(); f.disconnect(); g.disconnect(); };
-    };
-
-    /** Gancho: serra com vibrato e um brilho na oitava acima. */
-    const leadNote = (m: number, t: number, dur: number) => {
-      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m);
-      const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = midiHz(m + 12);
-      const g2 = ctx.createGain(); g2.gain.value = 0.28;
-      const vib = ctx.createOscillator(); vib.type = 'sine'; vib.frequency.value = 5.2;
-      const vibG = ctx.createGain(); vibG.gain.value = 6;
-      vib.connect(vibG); vibG.connect(o.detune);
-      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1500;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.1, t + 0.025);
-      g.gain.setValueAtTime(0.1, t + Math.max(0.05, dur - 0.12));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(f); o2.connect(g2); g2.connect(f); f.connect(g);
-      g.connect(music); g.connect(delay);
-      o.start(t); o2.start(t); vib.start(t);
-      o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); vib.stop(t + dur + 0.05);
-      o.onended = () => { o.disconnect(); o2.disconnect(); g2.disconnect(); vib.disconnect(); vibG.disconnect(); f.disconnect(); g.disconnect(); };
-    };
+    // Máscara de ritmo do piano (16 colcheias): toca, respira, toca, respira.
+    const MASK = [1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0];
+    const VELS = [1, 0.6, 0.78, 0.56, 0.88, 0.58, 0, 0, 0.82, 0.54, 0.76, 0.58, 0.9, 0.6, 0, 0];
 
     let step = 0;
     let nextTime = ctx.currentTime + 0.1;
 
-    const scheduleStep = (s: number, rawTime: number) => {
-      // Swing: a segunda metade de cada tempo chega um pouco depois.
-      const t = rawTime + (s % 4 >= 2 ? SWING : 0);
-      const inBar = s % 16;
-      const bar = Math.floor(s / 16);
-      const chord = CHORDS[bar % 4];
+    const scheduleStep = (s: number, t: number) => {
+      const seg = SEGS[Math.floor(s / 16) % 4];
+      const inSeg = s % 16;
 
-      // Bateria boom-bap lenta.
-      if (inBar === 0 || inBar === 6 || inBar === 10) {
-        tone(ctx, music, t, { freq: 130, freqEnd: 48, dur: 0.17, peak: inBar === 0 ? 0.32 : 0.28 });
-        if (inBar === 0) noise(ctx, music, t, { dur: 0.016, peak: 0.1, filter: 'highpass', freq: 2600 });
-      }
-      if (inBar === 4 || inBar === 12) {
-        noise(ctx, music, t, { dur: 0.12, peak: 0.15, freq: 1700, q: 0.9 });
-        tone(ctx, music, t, { freq: 195, freqEnd: 170, dur: 0.09, peak: 0.08 });
-      }
-      if (inBar === 15 && bar % 2 === 1) noise(ctx, music, t, { dur: 0.06, peak: 0.045, freq: 1900, q: 1 });
-      if (inBar % 2 === 0) {
-        const open = inBar === 14 && bar % 2 === 1;
-        noise(ctx, music, t, {
-          dur: open ? 0.14 : 0.028, peak: open ? 0.055 : (inBar % 4 === 0 ? 0.06 : 0.04),
-          filter: 'highpass', freq: open ? 6200 : 7000,
-        });
+      if (inSeg === 0) {
+        seg.strings.forEach(v => stringNote(v, t, STEP * 15.5));
+        seg.pads.forEach(v => padNote(v, t, STEP * 15.5));
+        padNote(seg.bass, t, STEP * 15.5);
       }
 
-      // Acordes: pad por compasso + golpe sincopado no "e" do 3º tempo.
-      if (inBar === 0) chord.voices.forEach(v => padNote(v, t, S16 * 15));
-      if (inBar === 10) chord.voices.forEach(v => stabNote(v, t));
-
-      // Baixo rodando: raiz, raiz, oitava e uma quinta de aproximação.
-      if (inBar === 0) bassNote(chord.root, t, S16 * 3.5);
-      if (inBar === 6) bassNote(chord.root, t, S16 * 1.5);
-      if (inBar === 10) bassNote(chord.root + 12, t, S16 * 2);
-      if (inBar === 14) bassNote(chord.root + 7, t, S16 * 1.2);
-
-      // Gancho melódico (com variação na segunda metade do laço).
-      const hook = s < 64 ? HOOK : HOOK_B;
-      const hs = s < 64 ? s : s - 64;
-      const note = hook.find(h => h.s === hs);
-      if (note) leadNote(note.m, t, S16 * note.len);
+      if (MASK[inSeg]) {
+        let played = 0;
+        for (let i = 0; i <= inSeg; i++) played += MASK[i];
+        pianoNote(seg.arp[(played - 1) % 8], t, 0.13 * VELS[inSeg]);
+      }
     };
 
     intvsRef.current.push(window.setInterval(() => {
       while (nextTime < ctx.currentTime + 0.8) {
         scheduleStep(step, nextTime);
         step = (step + 1) % LOOP;
-        nextTime += S16;
+        nextTime += STEP;
       }
     }, 180));
   }, [getCtx]);
