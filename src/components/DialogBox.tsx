@@ -44,8 +44,8 @@ function ArticleBlock({
   useEffect(() => {
     const total = text.length;
     // Ritmo fluido de digitação: blocos curtos num pulso natural; os longos
-    // nunca passam de ~1.5s, sem pausas entre frases.
-    const charsPerSecond = Math.max(430, total / 1.5);
+    // nunca passam de ~1.9s, sem pausas entre frases.
+    const charsPerSecond = Math.max(350, total / 1.9);
     const startedAt = performance.now();
     let raf = requestAnimationFrame(function tick(now) {
       const chars = Math.min(total, Math.floor(((now - startedAt) / 1000) * charsPerSecond));
