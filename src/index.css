@@ -394,6 +394,7 @@ button:disabled { cursor: default; }
 .terminal-dialog .terminal-bubble .dialog-paragraph { min-height: 0; }
 .terminal-label { display: block; font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace; font-size: 8px; letter-spacing: 1.5px; font-weight: 600; color: #2fa85c; margin-bottom: 9px; }
 .terminal-label.player { color: #63e68e; }
+.terminal-label.device-hint { margin-bottom: 6px; }
 .terminal-player-text { margin: 0; font-size: 13px; line-height: 1.8; color: #4ef07f; font-style: italic; }
 .terminal-form-inline { display: flex; gap: 10px; align-items: center; padding: 13px 22px; border-top: 1px solid rgba(63, 230, 110, .16); justify-content: flex-end; }
 .terminal-player-form { display: flex; flex-direction: column; gap: 8px; padding: 13px 22px; border-top: 1px solid rgba(63, 230, 110, .16); }

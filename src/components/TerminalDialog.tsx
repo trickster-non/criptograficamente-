@@ -7,8 +7,7 @@ type Phase =
   | 'question'      // "Você já deixou de jogar…"
   | 'player-input'  // campo de texto esperando resposta do jogador
   | 'dns-explain'   // explicação do DNS
-  | 'device-ask'    // "Quer aprender? Qual seu dispositivo?"
-  | 'device-input'  // campo aguardando o dispositivo
+  | 'device-ask'    // TELA própria: "Qual é o seu dispositivo?" + campo já visível
   | 'instructions'; // instruções para o dispositivo detectado
 
 type Device = 'android' | 'ios' | 'windows' | null;
@@ -35,9 +34,8 @@ const DNS_EXPLAIN = [
 ].join('\n');
 
 const DEVICE_ASK = [
-  '• Você quer aprender como usar?',
-  '• Qual é o seu dispositivo?',
-  'ex: iOS, Android, Windows…',
+  'Você quer aprender como usar?',
+  'Qual é o seu dispositivo?',
 ].join('\n');
 
 const INSTRUCTIONS: Record<Exclude<Device, null>, string> = {
@@ -72,6 +70,12 @@ const INSTRUCTIONS: Record<Exclude<Device, null>, string> = {
   ].join('\n'),
 };
 
+const DEVICE_NAMES: Record<Exclude<Device, null>, string> = {
+  android: 'Android',
+  ios: 'iPhone / iOS',
+  windows: 'Windows / PC',
+};
+
 export default function TerminalDialog({ onClose }: Props) {
   const [phase, setPhase] = useState<Phase>('question');
   const [inputValue, setInputValue] = useState('');
@@ -88,7 +92,7 @@ export default function TerminalDialog({ onClose }: Props) {
   }, []);
 
   useEffect(() => {
-    if (phase === 'player-input' || phase === 'device-input') {
+    if (phase === 'player-input' || phase === 'device-ask') {
       setTimeout(() => inputRef.current?.focus(), 60);
     }
   }, [phase]);
@@ -124,21 +128,25 @@ export default function TerminalDialog({ onClose }: Props) {
     else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
   };
 
-  // Durante a digitação, o primeiro clique/tecla completa o texto na hora.
-  // "X" e ESC continuam fechando direto — são ações explícitas.
+  // Durante a digitação, a primeira interação completa o texto na hora.
+  // Controles de formulário também executam sua ação normalmente; "X" e ESC
+  // continuam fechando direto — são ações explícitas.
   const isTyping = () => !!dialogRef.current?.querySelector('[data-typing="running"]');
 
   const handleClickCapture = (e: React.MouseEvent) => {
     if (!isTyping()) return;
-    if ((e.target as HTMLElement).closest('.dialog-close')) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('.dialog-close')) return;
+    skipTypingRef.current();
+    if (target.closest('button, input, textarea, select')) return;
     e.preventDefault();
     e.stopPropagation();
-    skipTypingRef.current();
   };
 
   const handleKeyDownCapture = (e: React.KeyboardEvent) => {
-    // Repetição de tecla (segurar a tecla que abriu o terminal) não pula a digitação.
     if (!isTyping() || e.key === 'Escape' || e.repeat) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('input, textarea, select')) { skipTypingRef.current(); return; }
     e.preventDefault();
     e.stopPropagation();
     skipTypingRef.current();
@@ -165,22 +173,22 @@ export default function TerminalDialog({ onClose }: Props) {
         </div>
 
         <div className="terminal-scroll custom-scrollbar">
-          {/* Fase 1: pergunta inicial */}
-          <div className="terminal-bubble">
-            <span className="terminal-label">SISTEMA</span>
-            <TypedBlock text={QUESTION_TEXT} blockIndex={0} skipRef={skipTypingRef} />
-          </div>
+          {/* Conversa inicial: pergunta, resposta e explicação de DNS */}
+          {(phase === 'question' || phase === 'player-input' || phase === 'dns-explain') && (
+            <div className="terminal-bubble">
+              <span className="terminal-label">SISTEMA</span>
+              <TypedBlock text={QUESTION_TEXT} blockIndex={0} skipRef={skipTypingRef} />
+            </div>
+          )}
 
-          {/* Campo de resposta à pergunta inicial */}
           {phase === 'question' && (
             <form onSubmit={() => setPhase('player-input')} className="terminal-form-inline">
               <button type="submit" className="dialog-button primary">Responder</button>
             </form>
           )}
 
-          {(phase === 'player-input' || phase === 'dns-explain' || phase === 'device-ask' || phase === 'device-input' || phase === 'instructions') && (
+          {(phase === 'player-input' || phase === 'dns-explain') && (
             <>
-              {/* Resposta do jogador */}
               {phase === 'player-input' ? (
                 <form onSubmit={handlePlayerAnswer} className="terminal-player-form">
                   <span className="terminal-label player">VOCÊ</span>
@@ -209,77 +217,65 @@ export default function TerminalDialog({ onClose }: Props) {
             </>
           )}
 
-          {/* Fase 2: explicação de DNS */}
-          {(phase === 'dns-explain' || phase === 'device-ask' || phase === 'device-input' || phase === 'instructions') && (
-            <div className="terminal-bubble">
-              <span className="terminal-label">SISTEMA</span>
-              <TypedBlock text={DNS_EXPLAIN} blockIndex={1} skipRef={skipTypingRef} />
-            </div>
-          )}
-
           {phase === 'dns-explain' && (
-            <div className="terminal-form-inline">
-              <button type="button" className="dialog-button primary" onClick={() => setPhase('device-ask')}>
-                Quero aprender →
-              </button>
-            </div>
-          )}
-
-          {/* Fase 3: perguntar dispositivo */}
-          {(phase === 'device-ask' || phase === 'device-input' || phase === 'instructions') && (
-            <div className="terminal-bubble">
-              <span className="terminal-label">SISTEMA</span>
-              <TypedBlock text={DEVICE_ASK} blockIndex={2} skipRef={skipTypingRef} />
-            </div>
-          )}
-
-          {phase === 'device-ask' && (
-            <div className="terminal-form-inline">
-              <button type="button" className="dialog-button primary" onClick={() => setPhase('device-input')}>
-                Quero aprender →
-              </button>
-            </div>
-          )}
-
-          {phase === 'device-input' && (
-            <form onSubmit={handleDeviceAnswer} className="terminal-player-form">
-              <span className="terminal-label player">VOCÊ</span>
-              <div className="terminal-input-row">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  value={inputValue}
-                  onChange={e => { setInputValue(e.target.value); setDeviceInputError(false); }}
-                  placeholder="Dê sua resposta..."
-                  className={deviceInputError ? 'terminal-input terminal-input-error' : 'terminal-input'}
-                  aria-label="Qual é o seu dispositivo"
-                  autoComplete="off"
-                />
-                <button type="submit" className="dialog-button" disabled={!inputValue.trim()}>
-                  ENVIAR
+            <>
+              <div className="terminal-bubble">
+                <span className="terminal-label">SISTEMA</span>
+                <TypedBlock text={DNS_EXPLAIN} blockIndex={1} skipRef={skipTypingRef} />
+              </div>
+              <div className="terminal-form-inline">
+                <button type="button" className="dialog-button primary" onClick={() => { setDeviceInputError(false); setPhase('device-ask'); }}>
+                  Quero aprender →
                 </button>
               </div>
-              {deviceInputError && (
-                <p className="terminal-error">Não reconheci o dispositivo. Tente: Android, iPhone / iOS ou Windows / PC.</p>
-              )}
-            </form>
+            </>
           )}
 
-          {/* Fase 4: instruções para o dispositivo */}
+          {/* Tela própria: pergunta do dispositivo, com o campo já visível e
+              só uma nota discreta acima da barra dizendo o que responder. */}
+          {phase === 'device-ask' && (
+            <>
+              <div className="terminal-bubble">
+                <span className="terminal-label">SISTEMA</span>
+                <TypedBlock text={DEVICE_ASK} blockIndex={2} skipRef={skipTypingRef} />
+              </div>
+              <form onSubmit={handleDeviceAnswer} className="terminal-player-form">
+                <span className="terminal-label device-hint">EX: IOS, ANDROID, WINDOWS</span>
+                <div className="terminal-input-row">
+                  <input
+                    ref={inputRef}
+                    type="text"
+                    value={inputValue}
+                    onChange={e => { setInputValue(e.target.value); setDeviceInputError(false); }}
+                    placeholder="Dê sua resposta..."
+                    className={deviceInputError ? 'terminal-input terminal-input-error' : 'terminal-input'}
+                    aria-label="Qual é o seu dispositivo"
+                    autoComplete="off"
+                  />
+                  <button type="submit" className="dialog-button" disabled={!inputValue.trim()}>
+                    ENVIAR
+                  </button>
+                </div>
+                {deviceInputError && (
+                  <p className="terminal-error">Não reconheci o dispositivo. Tente: Android, iPhone / iOS ou Windows / PC.</p>
+                )}
+              </form>
+            </>
+          )}
+
+          {/* Tela própria: instruções do dispositivo escolhido */}
           {phase === 'instructions' && device && (
             <>
               <div className="terminal-bubble player-bubble">
                 <span className="terminal-label player">VOCÊ</span>
-                <p className="terminal-player-text">
-                  {{ android: 'Android', ios: 'iPhone / iOS', windows: 'Windows / PC' }[device]}
-                </p>
+                <p className="terminal-player-text">{DEVICE_NAMES[device]}</p>
               </div>
               <div className="terminal-bubble">
                 <span className="terminal-label">SISTEMA</span>
                 <TypedBlock key={device} text={INSTRUCTIONS[device]} blockIndex={3} skipRef={skipTypingRef} />
               </div>
               <div className="terminal-form-inline">
-                <button type="button" className="dialog-button" onClick={() => { setDevice(null); setPhase('device-input'); }}>
+                <button type="button" className="dialog-button" onClick={() => { setDevice(null); setDeviceInputError(false); setInputValue(''); setPhase('device-ask'); }}>
                   ← Outro dispositivo
                 </button>
                 <button type="button" className="dialog-button primary" onClick={onClose}>

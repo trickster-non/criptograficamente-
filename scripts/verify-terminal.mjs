@@ -103,9 +103,8 @@ try {
     pass(`${w}x${h}: DNS explanation shown`);
 
     await dialog.getByRole('button', { name: 'Quero aprender →', exact: true }).click();
-    await typedDone(page, 2);
-    await dialog.getByRole('button', { name: 'Quero aprender →', exact: true }).click();
     await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
 
     // Android.
     await dialog.getByRole('textbox').fill('Android');
@@ -117,6 +116,8 @@ try {
 
     // iOS.
     await dialog.getByRole('button', { name: '← Outro dispositivo', exact: true }).click();
+    await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
     await dialog.getByRole('textbox').fill('iPhone');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
     await typedDone(page, 3);
@@ -125,6 +126,8 @@ try {
 
     // Windows.
     await dialog.getByRole('button', { name: '← Outro dispositivo', exact: true }).click();
+    await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
     await dialog.getByRole('textbox').fill('Windows PC');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
     await typedDone(page, 3);
@@ -134,6 +137,8 @@ try {
 
     // Unknown device.
     await dialog.getByRole('button', { name: '← Outro dispositivo', exact: true }).click();
+    await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
     await dialog.getByRole('textbox').fill('PlayStation 9000');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
     await page.waitForTimeout(200);
