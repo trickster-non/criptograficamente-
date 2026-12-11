@@ -32,7 +32,7 @@ function light(ctx: Ctx, x: number, y: number, radius: number, color: string) {
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
-// Deterministic pseudo-random source for the baked planet textures.
+// Deterministic pseudo-random source for the baked asteroid textures.
 const noise = (a: number, b: number) => hash(a, b);
 
 function roundRectPath(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
@@ -45,75 +45,163 @@ function roundRectPath(ctx: Ctx, x: number, y: number, w: number, h: number, r: 
   ctx.closePath();
 }
 
+// The asteroid silhouette: a broad plateau with room for space around it.
+const RIM_INSET = 34;
+const RIM_RADIUS = 208;
+function asteroidPath(ctx: Ctx) {
+  roundRectPath(ctx, RIM_INSET, RIM_INSET, WORLD_WIDTH - RIM_INSET * 2, WORLD_HEIGHT - RIM_INSET * 2, RIM_RADIUS);
+}
+
 // Crater bowl with a lit upper-left rim and a shaded lower-right wall.
 function drawCrater(ctx: Ctx, cx: number, cy: number, r: number, seed: number) {
   const ry = Math.round(r * 0.62);
   for (let i = 0; i < 5; i++) {
     const a = Math.PI * (1.02 + i * 0.1);
-    ctx.strokeStyle = 'rgba(74,101,128,0.32)';
+    ctx.strokeStyle = 'rgba(146,124,120,0.28)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(a) * (r + 3), cy + Math.sin(a) * (ry + 2));
     ctx.lineTo(cx + Math.cos(a) * (r + 13 + (seed % 9)), cy + Math.sin(a) * (ry + 8 + (seed % 5)));
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(8,12,18,0.55)';
+  ctx.fillStyle = 'rgba(8,6,10,0.6)';
   ctx.beginPath(); ctx.ellipse(cx + 5, cy + 5, r + 3, ry + 2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#0b121b';
+  ctx.fillStyle = '#100d13';
   ctx.beginPath(); ctx.ellipse(cx, cy, r, ry, 0, 0, Math.PI * 2); ctx.fill();
   const floorGrad = ctx.createRadialGradient(cx - r * 0.35, cy - ry * 0.55, r * 0.1, cx, cy, r);
-  floorGrad.addColorStop(0, '#22303e');
-  floorGrad.addColorStop(1, '#0e1620');
+  floorGrad.addColorStop(0, '#3a3038');
+  floorGrad.addColorStop(1, '#191419');
   ctx.fillStyle = floorGrad;
   ctx.beginPath(); ctx.ellipse(cx, cy, r - 3, ry - 2, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#4a6580'; ctx.lineWidth = 3;
+  ctx.strokeStyle = '#7d6a63'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(cx, cy, r, ry, 0, Math.PI * 1.06, Math.PI * 1.72); ctx.stroke();
-  ctx.strokeStyle = '#6b93b4'; ctx.lineWidth = 1;
+  ctx.strokeStyle = '#a4907f'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(cx, cy, r - 1, ry - 1, 0, Math.PI * 1.12, Math.PI * 1.62); ctx.stroke();
-  ctx.strokeStyle = '#070c12'; ctx.lineWidth = 3;
+  ctx.strokeStyle = '#08060b'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.ellipse(cx, cy, r, ry, 0, Math.PI * -0.02, Math.PI * 0.98); ctx.stroke();
   for (let i = 0; i < 3 + (seed % 3); i++) {
     const a = (noise(seed + i, 5) % 360) * (Math.PI / 180);
     const d = (r - 6) * (0.25 + (noise(seed, i) % 50) / 100);
     const rx = cx + Math.cos(a) * d;
     const ry2 = cy + Math.sin(a) * d * 0.6;
-    rect(ctx, '#22303e', rx, ry2, 3, 2);
-    rect(ctx, '#4a6580', rx, ry2, 3, 1);
+    rect(ctx, '#2a2229', rx, ry2, 3, 2);
+    rect(ctx, '#7d6a63', rx, ry2, 3, 1);
   }
 }
 
-// The planet: deep space, stars, cratered terrain, rocky rim and the
-// atmosphere halo. Baked once into an offscreen canvas.
+// A chunk of drifted rock: dark body, lit upper-left, rubble under it.
+function floatRock(ctx: Ctx, cx: number, cy: number, w: number, h: number, seed: number) {
+  const pts: [number, number][] = [];
+  const n = 6 + (seed % 3);
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const rr = 0.62 + ((seed >> (k * 2)) % 44) / 100;
+    pts.push([Math.cos(a) * w * rr, Math.sin(a) * h * rr]);
+  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((((seed % 70) - 35) / 35) * 0.5);
+  ctx.beginPath();
+  pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+  ctx.closePath();
+  ctx.fillStyle = '#171219';
+  ctx.fill();
+  ctx.beginPath();
+  pts.slice(0, Math.ceil(n / 2)).forEach(([px, py], k) => (k ? ctx.lineTo(px * 0.86, py * 0.86) : ctx.moveTo(px * 0.86, py * 0.86)));
+  ctx.strokeStyle = '#6d5a54';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(126,110,120,0.25)';
+  ctx.beginPath(); ctx.ellipse(-w * 0.2, -h * 0.25, w * 0.32, h * 0.2, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// The outpost asteroid: nebula, stars, rock plateau, painted landing bay and
+// a cliff edge with rubble drifting into space. Baked once.
 function makePlanet() {
   const canvas = document.createElement('canvas');
   canvas.width = WORLD_WIDTH;
   canvas.height = WORLD_HEIGHT;
   const ctx = canvas.getContext('2d')!;
 
-  rect(ctx, '#05070e', 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  for (let i = 0; i < 430; i++) {
-    const sx = noise(i, 11) % WORLD_WIDTH;
-    const sy = noise(7, i) % WORLD_HEIGHT;
-    const t = noise(i, 3) % 10;
-    if (t === 0) rect(ctx, '#e8eef7', sx, sy, 2, 2);
-    else if (t < 4) rect(ctx, '#9fb4c8', sx, sy, 1, 1);
-    else rect(ctx, '#5c7286', sx, sy, 1, 1);
+  // ── Deep space ───────────────────────────────────────────────
+  const space = ctx.createLinearGradient(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  space.addColorStop(0, '#080b1c');
+  space.addColorStop(0.45, '#151033');
+  space.addColorStop(1, '#1a0f28');
+  ctx.fillStyle = space;
+  ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  const nebulaColors = [
+    'rgba(120,60,170,0.22)', 'rgba(186,72,150,0.18)', 'rgba(58,106,190,0.20)',
+    'rgba(224,96,158,0.12)', 'rgba(70,180,190,0.10)', 'rgba(96,70,200,0.16)',
+  ];
+  for (let i = 0; i < 30; i++) {
+    const x = noise(i, 211) % WORLD_WIDTH;
+    const y = noise(223, i) % WORLD_HEIGHT;
+    light(ctx, x, y, 120 + (noise(i, 227) % 260), nebulaColors[i % nebulaColors.length]);
   }
-  for (let i = 0; i < 14; i++) {
-    const sx = noise(i, 97) % WORLD_WIDTH;
-    const sy = noise(41, i) % WORLD_HEIGHT;
-    rect(ctx, '#8fa8bf', sx - 2, sy, 5, 1);
-    rect(ctx, '#8fa8bf', sx, sy - 2, 1, 5);
-    rect(ctx, '#f2f7fc', sx, sy, 1, 1);
+  for (let i = 0; i < 44; i++) {
+    const x0 = noise(i, 233) % WORLD_WIDTH;
+    const y0 = noise(239, i) % WORLD_HEIGHT;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(206,124,192,0.10)' : i % 3 === 1 ? 'rgba(122,112,214,0.10)' : 'rgba(90,182,200,0.08)';
+    ctx.lineWidth = 2 + (noise(i, 241) % 7);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.bezierCurveTo(x0 + 120, y0 - 90, x0 + 210, y0 + 70, x0 + 340, y0 - 40);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 760; i++) {
+    const x = noise(i, 251) % WORLD_WIDTH;
+    const y = noise(257, i) % WORLD_HEIGHT;
+    const t = noise(i, 263) % 14;
+    if (t === 0) {
+      rect(ctx, '#ffffff', x, y, 2, 2);
+      ctx.globalAlpha = 0.55;
+      rect(ctx, '#cfe6ff', x - 3, y, 8, 1);
+      rect(ctx, '#cfe6ff', x, y - 3, 1, 8);
+      ctx.globalAlpha = 1;
+    } else if (t < 4) rect(ctx, '#dbe8ff', x, y, 1, 1);
+    else rect(ctx, '#8fa3c8', x, y, 1, 1);
+  }
+  // Drifting rubble and a stray solar array out in the void.
+  for (let e = 0; e < 4; e++) {
+    const horizontal = e < 2;
+    for (let i = 0; i < 9; i++) {
+      const t = (0.08 + i * 0.105) * (horizontal ? WORLD_WIDTH : WORLD_HEIGHT);
+      const off = 6 + (noise(i, e + 271) % 24);
+      const x = horizontal ? t : e % 2 ? WORLD_WIDTH - off : off;
+      const y = horizontal ? (e % 2 ? WORLD_HEIGHT - off : off) : t;
+      floatRock(ctx, x, y, 8 + (noise(i, e) % 14), 6 + (noise(e, i) % 10), noise(i, e + 277) % 97);
+    }
+  }
+  for (let i = 0; i < 26; i++) {
+    const edge = i % 4;
+    const t = (0.06 + ((noise(i, 401) % 880) / 1000) * 0.88);
+    const depth = 8 + (noise(i, 409) % 26);
+    const x = edge < 2 ? t * WORLD_WIDTH : edge === 2 ? depth : WORLD_WIDTH - depth;
+    const y = edge < 2 ? (edge === 0 ? depth : WORLD_HEIGHT - depth) : t * WORLD_HEIGHT;
+    light(ctx, x, y, 90 + (noise(i, 419) % 120), i % 2 ? 'rgba(198,88,170,0.22)' : 'rgba(96,86,214,0.2)');
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = i % 2 ? WORLD_WIDTH - 22 - (noise(i, 283) % 14) : 20 + (noise(i, 283) % 14);
+    const y = 40 + i * 320 + (noise(287, i) % 90);
+    const panel = i % 2 ? -1 : 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(panel * 0.5);
+    rect(ctx, '#0e2236', -9, -6, 19, 12);
+    for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 3; cx++) rect(ctx, '#2f6da8', -8 + cx * 6, -5 + cy * 6, 5, 5);
+    rect(ctx, '#8fa3c8', -9, -6, 19, 1);
+    ctx.restore();
   }
 
-  // Planet body: layered regolith — plains, dust, slabs, gravel, grain.
+  // ── Asteroid surface ─────────────────────────────────────────
   ctx.save();
-  roundRectPath(ctx, 18, 18, WORLD_WIDTH - 36, WORLD_HEIGHT - 36, 170);
+  asteroidPath(ctx);
   ctx.clip();
-  rect(ctx, '#22303c', 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  const patches = ['#233040', '#273443', '#202c39', '#2b3743', '#243544', '#1a232d'];
-  for (let i = 0; i < 150; i++) {
+  rect(ctx, '#241f26', 0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  const patches = ['#2a2430', '#2f2833', '#231e28', '#332a2f', '#2b2426', '#1e1a24'];
+  for (let i = 0; i < 170; i++) {
     const x = noise(i, 13) % WORLD_WIDTH;
     const y = noise(17, i) % WORLD_HEIGHT;
     const rx = 60 + (noise(i, 19) % 150);
@@ -122,32 +210,13 @@ function makePlanet() {
     ctx.ellipse(x, y, rx, rx * (0.3 + (noise(i, 29) % 30) / 100), (noise(i, 31) % 6) / 2, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 70; i++) {
-    const x = noise(i, 79) % WORLD_WIDTH;
-    const y = noise(83, i) % WORLD_HEIGHT;
-    const rx = 40 + (noise(i, 89) % 80);
-    ctx.fillStyle = i % 2 ? 'rgba(104,134,162,0.10)' : 'rgba(6,10,16,0.16)';
-    ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.12, (noise(i, 91) % 6) / 2, 0, Math.PI * 2); ctx.fill();
-  }
-  // Warm mineral dust so the cold palette gains range.
-  for (let i = 0; i < 90; i++) {
+  // Warm ore dust and cold purple shadow drifts.
+  for (let i = 0; i < 110; i++) {
     const x = noise(i, 37) % WORLD_WIDTH;
     const y = noise(41, i) % WORLD_HEIGHT;
-    const rx = 16 + (noise(i, 43) % 44);
-    ctx.fillStyle = i % 3 === 0 ? 'rgba(146,112,68,0.13)' : i % 3 === 1 ? 'rgba(104,100,58,0.11)' : 'rgba(58,110,112,0.10)';
+    const rx = 16 + (noise(i, 43) % 54);
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(176,124,74,0.12)' : i % 3 === 1 ? 'rgba(120,72,140,0.11)' : 'rgba(86,140,150,0.08)';
     ctx.beginPath(); ctx.ellipse(x, y, rx, rx * (0.35 + (noise(i, 47) % 30) / 100), (noise(i, 49) % 6) / 2, 0, Math.PI * 2); ctx.fill();
-  }
-  // Wind-blown dust streaks: thin, faint, mostly diagonal.
-  for (let i = 0; i < 260; i++) {
-    const x = noise(i, 47) % WORLD_WIDTH;
-    const y = noise(53, i) % WORLD_HEIGHT;
-    const len = 18 + (noise(i, 59) % 46);
-    ctx.strokeStyle = i % 3 ? 'rgba(122,152,180,0.10)' : 'rgba(8,13,20,0.16)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + len, y - Math.round(len / 6));
-    ctx.stroke();
   }
   // Rock slabs: irregular polygons with a cast shadow and a lit upper edge.
   const slab = (cx: number, cy: number, w: number, h: number, s: number) => {
@@ -166,23 +235,20 @@ function makePlanet() {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate((((s % 90) - 45) / 45) * 0.5);
-    ctx.fillStyle = 'rgba(4,8,13,0.55)';
+    ctx.fillStyle = 'rgba(6,4,9,0.6)';
     trace(2, 3); ctx.fill();
-    ctx.fillStyle = s % 5 === 0 ? '#3d5470' : s % 5 === 1 ? '#33475d' : s % 5 === 2 ? '#2a3b4c' : s % 5 === 3 ? '#4f4838' : '#26333f';
+    ctx.fillStyle = s % 5 === 0 ? '#4d4038' : s % 5 === 1 ? '#3c3236' : s % 5 === 2 ? '#312a33' : s % 5 === 3 ? '#56473c' : '#2a2430';
     trace(0, 0); ctx.fill();
-    ctx.strokeStyle = s % 4 === 3 ? 'rgba(122,108,80,0.55)' : 'rgba(116,150,178,0.55)';
+    ctx.strokeStyle = s % 4 === 3 ? 'rgba(160,124,96,0.55)' : 'rgba(146,138,150,0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     pts.slice(0, Math.ceil(n / 2)).forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
     ctx.stroke();
     ctx.restore();
   };
-  for (let i = 0; i < 120; i++) {
-    const x = noise(i, 101) % WORLD_WIDTH;
-    const y = noise(103, i) % WORLD_HEIGHT;
-    slab(x, y, 8 + (noise(i, 107) % 16), 4 + (noise(i, 109) % 8), noise(i, 113) % 97);
+  for (let i = 0; i < 150; i++) {
+    slab(noise(i, 101) % WORLD_WIDTH, noise(103, i) % WORLD_HEIGHT, 8 + (noise(i, 107) % 18), 4 + (noise(i, 109) % 9), noise(i, 113) % 97);
   }
-  // Boulder clusters.
   for (let i = 0; i < 26; i++) {
     const bx = 130 + (noise(i, 149) % (WORLD_WIDTH - 260));
     const by = 130 + (noise(151, i) % (WORLD_HEIGHT - 260));
@@ -191,289 +257,550 @@ function makePlanet() {
       slab(bx + ((noise(i, k + 157) % 34) - 17), by + ((noise(k, i + 163) % 26) - 13), 9 + (noise(k, i) % 11), 6 + (noise(i, k) % 6), noise(i, k) % 89);
     }
   }
-  // Gravel field with soft contact shadows.
-  for (let i = 0; i < 900; i++) {
+  // Gravel with soft contact shadows.
+  for (let i = 0; i < 1000; i++) {
     const x = noise(i, 131) % WORLD_WIDTH;
     const y = noise(137, i) % WORLD_HEIGHT;
     const w = 3 + (noise(i, 139) % 5);
     const h = 2 + (noise(i, 141) % 4);
-    ctx.fillStyle = 'rgba(4,8,13,0.4)';
+    ctx.fillStyle = 'rgba(6,4,9,0.45)';
     ctx.beginPath(); ctx.ellipse(x + 1, y + h, w * 0.6, h * 0.5, 0, 0, Math.PI * 2); ctx.fill();
     const tone = noise(i, 143) % 5;
-    rect(ctx, tone === 0 ? '#4a6379' : tone === 1 ? '#3a4e63' : tone === 2 ? '#2b3c4e' : tone === 3 ? '#5e5442' : '#22303c', x - w / 2, y - h / 2, w, h);
-    rect(ctx, '#7c9cb6', x - w / 2 + 1, y - h / 2, Math.max(1, w - 2), 1);
+    rect(ctx, tone === 0 ? '#5a4a44' : tone === 1 ? '#463a3c' : tone === 2 ? '#332b34' : tone === 3 ? '#6a5646' : '#272130', x - w / 2, y - h / 2, w, h);
+    rect(ctx, '#8a7466', x - w / 2 + 1, y - h / 2, Math.max(1, w - 2), 1);
   }
-  // Fine regolith grain.
+  // Fine grain.
   for (let i = 0; i < 4600; i++) {
     const x = noise(i, 167) % WORLD_WIDTH;
     const y = noise(173, i) % WORLD_HEIGHT;
     const t = noise(i, 179) % 6;
-    rect(ctx, t === 0 ? 'rgba(140,168,192,0.34)' : t === 1 ? 'rgba(102,130,154,0.24)' : t === 2 ? 'rgba(6,10,16,0.4)' : t === 3 ? 'rgba(168,146,104,0.18)' : t === 4 ? 'rgba(70,104,120,0.24)' : 'rgba(22,32,44,0.32)', x, y, 1, 1);
+    rect(ctx, t === 0 ? 'rgba(168,144,128,0.32)' : t === 1 ? 'rgba(126,110,124,0.24)' : t === 2 ? 'rgba(6,4,9,0.42)' : t === 3 ? 'rgba(196,150,104,0.18)' : t === 4 ? 'rgba(92,120,136,0.18)' : 'rgba(28,22,34,0.34)', x, y, 1, 1);
   }
-  // Atmospheric colour grade: cool ionised blue up top, dusty teal below.
-  const grade = ctx.createLinearGradient(0, 0, WORLD_WIDTH * 0.3, WORLD_HEIGHT);
-  grade.addColorStop(0, 'rgba(38,96,140,0.16)');
-  grade.addColorStop(0.55, 'rgba(40,86,104,0.08)');
-  grade.addColorStop(1, 'rgba(120,96,60,0.10)');
-  ctx.fillStyle = grade;
-  ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
-  // Soft ionised pools catching the planet's aurora.
-  const pools: [number, number, number][] = [[300, 300, 260], [1180, 220, 220], [200, 1180, 240], [1240, 1160, 260], [720, 300, 200], [720, 1140, 230], [72, 720, 180], [1368, 720, 180]];
-  for (const [px, py, pr] of pools) {
-    const g = ctx.createRadialGradient(px, py, pr * 0.1, px, py, pr);
-    g.addColorStop(0, 'rgba(70,170,200,0.10)');
-    g.addColorStop(1, 'rgba(70,170,200,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(px - pr, py - pr, pr * 2, pr * 2);
-  }
-  // Fissures snaking across the surface.
-  for (let i = 0; i < 22; i++) {
+  // Fissures.
+  for (let i = 0; i < 24; i++) {
     let cx = noise(i, 109) % WORLD_WIDTH;
     let cy = noise(i, 113) % WORLD_HEIGHT;
     for (let s = 0; s < 8; s++) {
-      rect(ctx, 'rgba(7,11,17,0.55)', cx, cy, 9, 2);
-      rect(ctx, 'rgba(86,114,142,0.3)', cx, cy - 1, 9, 1);
+      rect(ctx, 'rgba(6,4,9,0.6)', cx, cy, 9, 2);
+      rect(ctx, 'rgba(146,124,116,0.26)', cx, cy - 1, 9, 1);
       cx += (noise(i, s) % 3 - 1) * 8 + 7;
       cy += (noise(s, i) % 3 - 1) * 5;
     }
   }
+  // Painted landing bay — the outpost's docking apron.
+  const padX = 15 * TILE_SIZE + 24;
+  const padY = 19 * TILE_SIZE + 24;
+  const padW = 5 * TILE_SIZE;
+  ctx.save();
+  light(ctx, padX + padW / 2, padY + padW / 2, padW * 0.9, 'rgba(84,182,206,0.07)');
+  ctx.strokeStyle = 'rgba(214,170,74,0.5)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([16, 12]);
+  ctx.strokeRect(padX + 10, padY + 10, padW - 20, padW - 20);
+  ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(214,170,74,0.34)';
+  ctx.lineWidth = 1;
+  for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as [number, number][]) {
+    const bx = padX + 10 + sx * (padW - 20) - sx * 26;
+    const by = padY + 10 + sy * (padW - 20) - sy * 26;
+    rect(ctx, 'rgba(214,170,74,0.5)', bx, by, 26, 2);
+    rect(ctx, 'rgba(214,170,74,0.5)', bx, by, 2, 26);
+  }
+  for (let i = 0; i < 7; i++) {
+    const hx = padX + 46 + i * 14;
+    rect(ctx, 'rgba(226,190,96,0.42)', hx, padY + padW / 2 - 16, 7, 32);
+  }
+  for (let i = 0; i < 9; i++) {
+    rect(ctx, 'rgba(120,182,206,0.3)', padX + padW / 2 - 22, padY + 30 + i * 22, 44, 2);
+  }
+  for (let i = 0; i < 4; i++) {
+    const cx = padX + 18 + (i % 2) * (padW - 36);
+    const cy = padY + 18 + Math.floor(i / 2) * (padW - 36);
+    rect(ctx, '#1c1820', cx - 4, cy - 4, 9, 9);
+    rect(ctx, i % 2 ? '#ff5a4e' : '#6ff08a', cx - 2, cy - 2, 5, 5);
+  }
+  // A shuttle parked on the apron.
+  const shx = padX + padW / 2;
+  const shy = padY + padW / 2 + 12;
+  light(ctx, shx, shy + 10, 92, 'rgba(88,214,230,0.10)');
+  ctx.save();
+  ctx.translate(shx, shy);
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(0, 10, 44, 12, 0, 0, Math.PI * 2); ctx.fill();
+  rect(ctx, '#20262c', -40, 2, 80, 8);
+  rect(ctx, '#59656f', -38, -12, 76, 16);
+  rect(ctx, '#8794a2', -36, -16, 72, 6);
+  rect(ctx, '#c3cfdb', -32, -18, 60, 5);
+  rect(ctx, '#3f4a56', -26, -8, 52, 6);
+  rect(ctx, '#1a2a36', -22, -14, 16, 7);
+  rect(ctx, '#58d6e6', -20, -13, 12, 5);
+  rect(ctx, '#a8e8f2', -19, -13, 4, 2);
+  for (const side of [-1, 1]) {
+    rect(ctx, '#2b333c', side > 0 ? 26 : -50, -10, 24, 12);
+    rect(ctx, '#59656f', side > 0 ? 28 : -48, -12, 20, 10);
+    rect(ctx, '#8794a2', side > 0 ? 30 : -46, -12, 16, 2);
+    rect(ctx, '#c8a24a', side > 0 ? 34 : -42, -4, 8, 2);
+  }
+  rect(ctx, '#463a3a', -8, -6, 6, 8);
+  rect(ctx, '#6d5a52', -8, -6, 6, 2);
+  rect(ctx, '#58d6e6', -34, 4, 6, 4);
+  rect(ctx, '#58d6e6', 28, 4, 6, 4);
+  light(ctx, -31, 6, 16, 'rgba(88,214,230,0.3)');
+  light(ctx, 31, 6, 16, 'rgba(88,214,230,0.3)');
+  ctx.restore();
+  ctx.restore();
+  // Crater field.
   const craters: [number, number, number][] = [
-    [576, 1056, 74], [984, 984, 56], [168, 816, 62], [840, 648, 46],
-    [432, 528, 40], [1272, 336, 60], [312, 216, 50], [1056, 1272, 66],
-    [648, 1248, 34], [1224, 744, 44], [216, 1224, 46], [1320, 1032, 38],
+    [576, 1056, 70], [984, 984, 54], [168, 816, 60], [840, 648, 44],
+    [432, 528, 38], [1272, 336, 58], [312, 216, 48], [1056, 1296, 62],
+    [648, 1272, 32], [1248, 744, 42], [216, 1224, 44], [1320, 1056, 36],
+    [1152, 144, 34], [240, 480, 30], [720, 240, 32], [1008, 480, 28],
   ];
   craters.forEach(([cx, cy, r], i) => drawCrater(ctx, cx, cy, r, i * 31 + 7));
-  const glow = ctx.createRadialGradient(WORLD_WIDTH / 2, WORLD_HEIGHT / 2, 120, WORLD_WIDTH / 2, WORLD_HEIGHT / 2, WORLD_WIDTH * 0.62);
-  glow.addColorStop(0, 'rgba(72,112,146,0.14)');
-  glow.addColorStop(1, 'rgba(72,112,146,0)');
-  ctx.fillStyle = glow;
+  // Outpost clutter: crates, drums, floodlights, conduits and ore piles.
+  const crate = (cx: number, cy: number, seed: number) => {
+    const w = 20 + (seed % 8);
+    const h = 16 + ((seed >> 3) % 7);
+    ctx.fillStyle = 'rgba(6,4,10,0.55)';
+    ctx.beginPath(); ctx.ellipse(cx + 2, cy + h * 0.55 + 2, w * 0.6, h * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    rect(ctx, '#2b333c', cx - w / 2, cy - h / 2, w, h);
+    rect(ctx, '#3f4a56', cx - w / 2 + 1, cy - h / 2 - 2, w - 2, h - 1);
+    rect(ctx, '#5a6875', cx - w / 2 + 2, cy - h / 2 - 2, w - 5, 3);
+    rect(ctx, '#20262c', cx - w / 2 + 3, cy - h / 2 + 4, w - 6, 2);
+    rect(ctx, '#20262c', cx - 2, cy - h / 2 - 2, 3, h);
+    if (seed % 3 === 0) rect(ctx, '#c8a24a', cx + w / 2 - 7, cy + 2, 4, 3);
+    if (seed % 4 === 0) rect(ctx, '#e8743f', cx - w / 2 + 3, cy + 4, 3, 2);
+  };
+  const drums = (cx: number, cy: number, seed: number) => {
+    for (let i = 0; i < 2; i++) {
+      const dx = cx + i * 13 - 6;
+      const dy = cy + (i % 2) * 6;
+      ctx.fillStyle = 'rgba(6,4,10,0.55)';
+      ctx.beginPath(); ctx.ellipse(dx, dy + 6, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      rect(ctx, '#7c3f2c', dx - 7, dy - 5, 14, 12);
+      rect(ctx, '#a8563c', dx - 7, dy - 5, 14, 3);
+      rect(ctx, '#5c2c20', dx - 7, dy + 1, 14, 2);
+      rect(ctx, '#c9764f', dx - 5, dy - 4, 3, 9);
+      ctx.fillStyle = '#2b333c';
+      ctx.beginPath(); ctx.ellipse(dx, dy - 5, 7, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = seed % 2 ? '#8a5a3c' : '#6d4436';
+      ctx.beginPath(); ctx.ellipse(dx, dy - 5, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  };
+  const floodlight = (cx: number, cy: number) => {
+    light(ctx, cx, cy - 34, 76, 'rgba(255,196,120,0.14)');
+    light(ctx, cx, cy + 14, 54, 'rgba(255,196,120,0.10)');
+    rect(ctx, 'rgba(6,4,10,0.5)', cx - 9, cy + 10, 20, 5);
+    rect(ctx, '#20262c', cx - 2, cy - 34, 4, 46);
+    rect(ctx, '#3f4a56', cx - 1, cy - 34, 2, 46);
+    rect(ctx, '#2b333c', cx - 8, cy + 8, 16, 4);
+    rect(ctx, '#2b333c', cx - 7, cy - 40, 14, 8);
+    rect(ctx, '#5a6875', cx - 7, cy - 42, 14, 3);
+    rect(ctx, '#ffe6b4', cx - 5, cy - 38, 10, 4);
+    rect(ctx, '#fff6dc', cx - 3, cy - 38, 5, 2);
+    rect(ctx, '#e8743f', cx + 4, cy - 26, 3, 3);
+  };
+  const conduit = (cx: number, cy: number, len: number, seed: number) => {
+    rect(ctx, 'rgba(6,4,10,0.45)', cx, cy + 5, len, 4);
+    rect(ctx, '#2b333c', cx, cy, len, 5);
+    rect(ctx, '#4c5866', cx, cy, len, 2);
+    rect(ctx, '#7c3f2c', cx + 6, cy + 1, len - 12, 2);
+    for (let i = 0; i < Math.floor(len / 26); i++) rect(ctx, '#161119', cx + 12 + i * 26, cy - 2, 3, 9);
+    if (seed % 2) rect(ctx, '#e8743f', cx + len - 8, cy - 1, 5, 4);
+  };
+  const props: [number, number, number][] = [
+    [3.5, 10.5, 1], [6.5, 4.5, 2], [12.5, 5.5, 3], [16.5, 3.5, 4], [23.5, 8.5, 5],
+    [26.5, 13.5, 6], [3.5, 17.5, 7], [9.5, 22.5, 8], [19.5, 27.5, 9], [26.5, 21.5, 10],
+    [11.5, 26.5, 11], [21.5, 12.5, 12], [17.5, 28.5, 13], [6.5, 7.5, 14], [27.5, 26.5, 15],
+    [2.5, 22.5, 16], [12.5, 29.5, 17], [18.5, 24.5, 18], [28.5, 16.5, 19], [4.5, 29.5, 20],
+  ];
+  props.forEach(([tc, tr, seed]) => {
+    const px = tc * TILE_SIZE + 12;
+    const py = tr * TILE_SIZE + 16;
+    const kind = seed % 4;
+    if (kind === 0) crate(px, py, seed * 7 + 3);
+    else if (kind === 1) drums(px, py, seed);
+    else if (kind === 2) floodlight(px, py);
+    else conduit(px, py, 40 + (seed % 3) * 22, seed);
+  });
+  // Colour grade: cold violet at the rim, warm ore towards the middle.
+  const grade = ctx.createLinearGradient(0, 0, WORLD_WIDTH * 0.35, WORLD_HEIGHT);
+  grade.addColorStop(0, 'rgba(70,44,120,0.16)');
+  grade.addColorStop(0.55, 'rgba(44,32,64,0.06)');
+  grade.addColorStop(1, 'rgba(150,96,60,0.10)');
+  ctx.fillStyle = grade;
   ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+  // Cliff shading: the surface falls away towards the void.
   const edge = (x: number, y: number, w: number, h: number, gx: number, gy: number) => {
     const g = ctx.createLinearGradient(x, y, x + gx, y + gy);
-    g.addColorStop(0, 'rgba(5,8,13,0.5)');
-    g.addColorStop(1, 'rgba(5,8,13,0)');
+    g.addColorStop(0, 'rgba(6,4,10,0.55)');
+    g.addColorStop(0.62, 'rgba(6,4,10,0.16)');
+    g.addColorStop(1, 'rgba(6,4,10,0)');
     ctx.fillStyle = g;
     ctx.fillRect(x, y, w, h);
   };
-  edge(18, 18, WORLD_WIDTH - 36, 90, 0, 90);
-  edge(18, WORLD_HEIGHT - 108, WORLD_WIDTH - 36, 90, 0, -90);
-  edge(18, 18, 90, WORLD_HEIGHT - 36, 90, 0);
-  edge(WORLD_WIDTH - 108, 18, 90, WORLD_HEIGHT - 36, -90, 0);
-  ctx.restore();
-
-  // Rocky rim ridge along the collision ring, with sparse crystal glints.
+  edge(RIM_INSET, RIM_INSET, WORLD_WIDTH - RIM_INSET * 2, 74, 0, 74);
+  edge(RIM_INSET, WORLD_HEIGHT - RIM_INSET - 74, WORLD_WIDTH - RIM_INSET * 2, 74, 0, -74);
+  edge(RIM_INSET, RIM_INSET, 74, WORLD_HEIGHT - RIM_INSET * 2, 74, 0);
+  edge(WORLD_WIDTH - RIM_INSET - 74, RIM_INSET, 74, WORLD_HEIGHT - RIM_INSET * 2, -74, 0);
+  // Rim ridge where the collision ring sits: rugged stones, lit on the
+  // inner face.
   for (let r = 0; r < MAP_ROWS; r++) {
     for (let c = 0; c < MAP_COLS; c++) {
       if (MAP_TILES[r][c] !== 1) continue;
       const x = c * TILE_SIZE;
       const y = r * TILE_SIZE;
       const s = noise(c + 3, r + 7);
-      const n = 2 + (s % 2);
-      for (let i = 0; i < n; i++) {
-        const rx = x + 3 + ((s >> (i * 3)) % 26);
-        const ry = y + 5 + ((s >> (i * 5)) % 22);
-        const w = 15 + ((s >> (i * 2)) % 15);
-        const h = 11 + ((s >> (i * 4)) % 10);
-        rect(ctx, '#0c1219', rx, ry + 3, w, h);
-        rect(ctx, '#2c3d4e', rx, ry, w, h);
-        rect(ctx, '#445c74', rx + 1, ry, w - 2, 3);
-        rect(ctx, '#1e2a36', rx + 2, ry + h - 3, w - 4, 3);
-        if ((s + i) % 9 === 0) rect(ctx, '#4fc4e8', rx + (w >> 1), ry + 2, 2, 2);
+      for (let i = 0; i < 3; i++) {
+        const cx = x + 10 + ((s >> (i * 3)) % 26);
+        const cy = y + 12 + ((s >> (i * 5)) % 24);
+        const w = 11 + ((s >> (i * 2)) % 9);
+        const h = 8 + ((s >> (i * 4)) % 7);
+        const pts: [number, number][] = [];
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2;
+          const rr = 0.6 + ((s >> (k * 2)) % 46) / 100;
+          pts.push([Math.cos(a) * w * rr, Math.sin(a) * h * rr]);
+        }
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.beginPath();
+        pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(5,3,8,0.6)';
+        ctx.fill();
+        ctx.translate(-1, -2);
+        ctx.beginPath();
+        pts.forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.closePath();
+        ctx.fillStyle = i % 2 ? '#332a33' : '#3d3238';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(150,128,118,0.5)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        pts.slice(0, 3).forEach(([px, py], k) => (k ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+        ctx.stroke();
+        ctx.restore();
+      }
+      if ((s >> 3) % 9 === 0) {
+        const lx = x + 12 + (s % 22);
+        const ly = y + 16 + ((s >> 6) % 16);
+        light(ctx, lx, ly, 16, 'rgba(255,90,78,0.22)');
+        rect(ctx, '#ff5a4e', lx, ly, 2, 2);
       }
     }
   }
+  ctx.restore();
 
-  // Atmosphere halo hugging the planet edge.
-  roundRectPath(ctx, 18, 18, WORLD_WIDTH - 36, WORLD_HEIGHT - 36, 170);
-  ctx.strokeStyle = 'rgba(64,140,180,0.12)'; ctx.lineWidth = 30; ctx.stroke();
-  ctx.strokeStyle = 'rgba(80,170,205,0.2)'; ctx.lineWidth = 12; ctx.stroke();
-  ctx.strokeStyle = 'rgba(130,215,242,0.32)'; ctx.lineWidth = 4; ctx.stroke();
+  // Cliff teeth: loose rock biting into the void so the silhouette is ragged.
+  for (let side = 0; side < 4; side++) {
+    for (let i = 0; i < 30; i++) {
+      if ((i + side) % 3 === 0) continue;
+      const t = (i + 0.5) / 30;
+      const jitter = 4 + (noise(i, side + 293) % 20);
+      const seed = noise(i, side + 299) % 97;
+      const w = 12 + (seed % 13);
+      const h = 9 + ((seed >> 3) % 10);
+      let x = 0;
+      let y = 0;
+      if (side === 0) { x = RIM_INSET + t * (WORLD_WIDTH - RIM_INSET * 2); y = RIM_INSET - jitter + 6; }
+      if (side === 1) { x = RIM_INSET + t * (WORLD_WIDTH - RIM_INSET * 2); y = WORLD_HEIGHT - RIM_INSET + jitter - 6; }
+      if (side === 2) { x = RIM_INSET - jitter + 6; y = RIM_INSET + t * (WORLD_HEIGHT - RIM_INSET * 2); }
+      if (side === 3) { x = WORLD_WIDTH - RIM_INSET + jitter - 6; y = RIM_INSET + t * (WORLD_HEIGHT - RIM_INSET * 2); }
+      floatRock(ctx, x, y, w, h, seed);
+    }
+  }
+  // Rubble shelf just under the cliff, catching a little starlight.
+  ctx.globalAlpha = 0.5;
+  for (let i = 0; i < 90; i++) {
+    const side = i % 4;
+    const t = (i + 0.5) / 90;
+    const out = RIM_INSET - 8 - (noise(i, 347) % 12);
+    const x = side < 2 ? t * WORLD_WIDTH : side === 2 ? out : WORLD_WIDTH - out;
+    const y = side < 2 ? (side === 0 ? out : WORLD_HEIGHT - out) : t * WORLD_HEIGHT;
+    rect(ctx, '#8a7466', x, y, 2, 1);
+  }
+  ctx.globalAlpha = 1;
+  // Outcrops breaking the silhouette, and a rock shelf under the cliff.
+  for (let side = 0; side < 4; side++) {
+    for (let i = 0; i < 12; i++) {
+      const t = (i + 0.5) / 12;
+      const seed = noise(i, side + 331) % 97;
+      const push = 6 + (noise(i, side + 337) % 20);
+      let x = 0;
+      let y = 0;
+      if (side === 0) { x = RIM_INSET + 30 + t * (WORLD_WIDTH - RIM_INSET * 2 - 60); y = RIM_INSET - push; }
+      if (side === 1) { x = RIM_INSET + 30 + t * (WORLD_WIDTH - RIM_INSET * 2 - 60); y = WORLD_HEIGHT - RIM_INSET + push; }
+      if (side === 2) { x = RIM_INSET - push; y = RIM_INSET + 30 + t * (WORLD_HEIGHT - RIM_INSET * 2 - 60); }
+      if (side === 3) { x = WORLD_WIDTH - RIM_INSET + push; y = RIM_INSET + 30 + t * (WORLD_HEIGHT - RIM_INSET * 2 - 60); }
+      floatRock(ctx, x, y, 10 + (seed % 12), 8 + (seed % 9), seed);
+    }
+  }
+  // Satellite-far: a distant outpost glinting on the horizon.
+  ctx.globalAlpha = 0.5;
+  rect(ctx, '#2a2f42', 92, 96, 26, 8);
+  rect(ctx, '#3d455c', 92, 94, 26, 3);
+  rect(ctx, '#ffb45e', 96, 99, 2, 2);
+  rect(ctx, '#ffb45e', 104, 99, 2, 2);
+  rect(ctx, '#6ff08a', 112, 99, 2, 2);
+  rect(ctx, '#2a2f42', 112, 86, 3, 10);
+  ctx.globalAlpha = 1;
   return canvas;
 }
 
-// A crashed cargo pod — was the desk of the old room.
-function drawWreck(ctx: Ctx, x: number, y: number, time: number) {
-  ctx.fillStyle = 'rgba(4,8,14,0.4)';
-  ctx.beginPath(); ctx.ellipse(x + 72, y + 32, 78, 13, 0, 0, Math.PI * 2); ctx.fill();
-  // Broken solar wing lying on the ground (left).
-  rect(ctx, '#0d1620', x - 28, y + 18, 38, 4);
-  rect(ctx, '#1d3a52', x - 26, y + 6, 32, 14);
-  for (let i = 0; i < 3; i++) rect(ctx, '#2d6a94', x - 24 + i * 11, y + 8, 8, 10);
-  rect(ctx, '#354452', x - 12, y - 2, 16, 12);
-  // Hull.
-  rect(ctx, '#101720', x + 6, y + 24, 132, 8);
-  rect(ctx, '#374552', x + 4, y - 12, 136, 36);
-  rect(ctx, '#59687a', x + 6, y - 14, 132, 6);
-  rect(ctx, '#242f3a', x + 10, y + 16, 124, 8);
-  rect(ctx, '#1a232c', x + 38, y - 12, 3, 36);
-  rect(ctx, '#1a232c', x + 82, y - 12, 3, 36);
-  rect(ctx, '#54667a', x + 42, y - 8, 38, 3);
-  rect(ctx, '#54667a', x + 86, y - 2, 34, 2);
-  rect(ctx, '#1a232c', x + 86, y + 2, 34, 6);
-  for (let i = 0; i < 6; i++) rect(ctx, '#7c8ea2', x + 12 + i * 22, y - 11, 2, 2);
-  // Tilted solar wing (right).
-  rect(ctx, '#0d1620', x + 138, y - 27, 4, 30);
-  rect(ctx, '#1d3a52', x + 122, y - 30, 22, 24);
-  rect(ctx, '#2d6a94', x + 124, y - 28, 8, 20);
-  rect(ctx, '#2d6a94', x + 134, y - 27, 8, 19);
-  rect(ctx, '#354452', x + 116, y - 8, 12, 12);
-  // Status lights with a soft glow.
-  const blink = Math.floor(time / 620) % 2;
-  light(ctx, x + 23, y - 6, 18, blink ? 'rgba(232,87,79,0.28)' : 'rgba(232,87,79,0.08)');
-  rect(ctx, blink ? '#ff6a60' : '#6e2c26', x + 22, y - 8, 3, 3);
-  light(ctx, x + 28, y - 6, 16, 'rgba(79,210,196,0.22)');
-  rect(ctx, '#5ff0dd', x + 27, y - 8, 2, 2);
-  // Debris.
-  rect(ctx, '#2c3d4e', x + 48, y + 30, 6, 3);
-  rect(ctx, '#445c74', x + 108, y + 29, 5, 3);
-  rect(ctx, '#1e2a36', x + 20, y + 32, 4, 2);
+// An outpost module: metal hull, warm lit windows and a blinking beacon.
+// (Stands in for the old desk.)
+function drawModule(ctx: Ctx, x: number, y: number, time: number, seed: number) {
+  const w = 132;
+  light(ctx, x + 72, y + 44, 128, 'rgba(255,180,94,0.10)');
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(x + 72, y + 46, 74, 15, 0, 0, Math.PI * 2); ctx.fill();
+  // Service conduits running to the ground.
+  rect(ctx, '#3a2a2a', x + 10, y + 36, 26, 5);
+  rect(ctx, '#54403a', x + 10, y + 36, 26, 2);
+  rect(ctx, '#3a2a2a', x + 104, y + 38, 22, 5);
+  rect(ctx, '#54403a', x + 104, y + 38, 22, 2);
+  // Hull base slab.
+  rect(ctx, '#141019', x + 2, y + 30, w + 4, 10);
+  rect(ctx, '#2b2a36', x + 4, y + 6, w, 28);
+  rect(ctx, '#3c3d4c', x + 6, y - 2, w - 4, 30);
+  rect(ctx, '#525466', x + 8, y - 4, w - 8, 6);
+  rect(ctx, '#2a2b38', x + 8, y + 22, w - 8, 6);
+  for (let i = 0; i < 5; i++) rect(ctx, '#22232e', x + 18 + i * 24, y - 4, 2, 30);
+  // Warm lit windows on the south wall.
+  const wins = 3 + (seed % 2);
+  for (let i = 0; i < wins; i++) {
+    const wx = x + 18 + i * 30;
+    light(ctx, wx + 8, y + 17, 26, 'rgba(255,186,104,0.16)');
+    rect(ctx, '#1a1a24', wx - 1, y + 12, 18, 11);
+    rect(ctx, '#ffb45e', wx + 1, y + 14, 14, 7);
+    rect(ctx, '#ffe0a8', wx + 2, y + 15, 5, 4);
+    rect(ctx, '#c8843c', wx + 9, y + 18, 5, 2);
+  }
+  // Cyan screen and hatch.
+  rect(ctx, '#14202c', x + 118, y + 10, 10, 9);
+  rect(ctx, '#58d6e6', x + 120, y + 12, 6, 5);
+  rect(ctx, '#2a3a44', x + 6, y + 8, 6, 12);
+  // Roof gear: vents, dish, mast with a beacon.
+  rect(ctx, '#3c3d4c', x + 26, y - 16, 20, 12);
+  rect(ctx, '#525466', x + 28, y - 18, 16, 4);
+  for (let i = 0; i < 3; i++) rect(ctx, '#22232e', x + 28 + i * 6, y - 12, 3, 8);
+  rect(ctx, '#3d4152', x + 58, y - 14, 22, 10);
+  rect(ctx, '#565a6e', x + 60, y - 16, 18, 4);
+  rect(ctx, '#8a90a6', x + 74, y - 24, 4, 10);
+  rect(ctx, '#5a6076', x + 66, y - 28, 20, 5);
+  rect(ctx, '#8f97ae', x + 68, y - 30, 16, 3);
+  rect(ctx, '#e8743f', x + 96, y + 2, 22, 4);
+  rect(ctx, '#ffa860', x + 96, y + 2, 22, 1);
+  rect(ctx, '#54403a', x + 104, y - 10, 4, 12);
+  const blink = Math.floor(time / 560) % 2;
+  const warm = seed % 3 !== 0;
+  light(ctx, x + 106, y - 12, 20, warm ? (blink ? 'rgba(255,90,78,0.32)' : 'rgba(255,90,78,0.1)') : (blink ? 'rgba(111,240,138,0.3)' : 'rgba(111,240,138,0.1)'));
+  rect(ctx, warm ? (blink ? '#ff5a4e' : '#5c2620') : (blink ? '#6ff08a' : '#2e5c3c'), x + 104, y - 14, 4, 4);
+  if (seed % 3 === 1) {
+    rect(ctx, '#2a2b38', x + 8, y - 26, 4, 24);
+    rect(ctx, '#525466', x + 6, y - 30, 8, 5);
+    rect(ctx, '#8fa3c8', x + 7, y - 32, 6, 2);
+  }
+  if (seed % 4 === 2) {
+    rect(ctx, '#332a33', x - 14, y + 20, 14, 9);
+    rect(ctx, '#4a3c3c', x - 13, y + 19, 12, 4);
+  }
+  light(ctx, x + 122, y + 16, 16, 'rgba(88,214,230,0.28)');
+  rect(ctx, '#6ff08a', x + 120, y + 26, 3, 3);
+  // Hazard stripes at the corner.
+  for (let i = 0; i < 3; i++) {
+    rect(ctx, '#c8a24a', x + 104 + i * 5, y + 26, 3, 6);
+    rect(ctx, '#2a2b38', x + 106 + i * 5, y + 26, 3, 6);
+  }
 }
 
-// A wrecked comms mast with dishes — was the shelf of the old room.
-function drawAntenna(ctx: Ctx, x: number, y: number, seed: number) {
-  ctx.fillStyle = 'rgba(4,8,14,0.4)';
-  ctx.beginPath(); ctx.ellipse(x + 72, y + 34, 74, 12, 0, 0, Math.PI * 2); ctx.fill();
-  // Rocky plinth.
-  rect(ctx, '#101720', x + 26, y + 26, 92, 10);
-  rect(ctx, '#2c3d4e', x + 30, y + 12, 84, 22);
-  rect(ctx, '#445c74', x + 32, y + 12, 80, 4);
-  rect(ctx, '#1e2a36', x + 34, y + 28, 76, 6);
-  // Masts: two upright, one snapped at an angle.
-  rect(ctx, '#222c36', x + 42, y - 52, 7, 66);
-  rect(ctx, '#59687a', x + 43, y - 52, 2, 66);
-  rect(ctx, '#374552', x + 42, y - 52, 7, 3);
-  rect(ctx, '#222c36', x + 76, y - 74, 8, 88);
-  rect(ctx, '#59687a', x + 77, y - 74, 2, 88);
-  rect(ctx, '#374552', x + 76, y - 74, 8, 3);
-  for (let i = 0; i < 6; i++) rect(ctx, '#374552', x + 76, y - 62 + i * 12, 8, 2);
-  for (let i = 0; i < 8; i++) rect(ctx, '#222c36', x + 102 + Math.floor(i * 1.6), y - 40 + i * 6, 6, 7);
-  // Dishes.
-  rect(ctx, '#374552', x + 30, y - 60, 30, 4);
-  rect(ctx, '#54667a', x + 32, y - 66, 26, 7);
-  rect(ctx, '#7c8ea2', x + 36, y - 68, 18, 3);
-  rect(ctx, '#374552', x + 66, y - 82, 30, 4);
-  rect(ctx, '#54667a', x + 68, y - 88, 26, 7);
-  rect(ctx, '#7c8ea2', x + 72, y - 90, 18, 3);
-  rect(ctx, '#374552', x + 46, y - 63, 3, 8);
-  rect(ctx, '#374552', x + 80, y - 85, 3, 8);
-  // Cables drooping to the ground.
-  for (let i = 0; i < 4; i++) rect(ctx, '#16202a', x + 52 + i * 12, y - 20 + i * 7, 2, 22 - i * 3);
-  // Beacon on the tallest mast.
-  const blink = Math.floor(seed + 900) % 2;
-  light(ctx, x + 80, y - 92, 30, blink ? 'rgba(79,210,196,0.25)' : 'rgba(79,210,196,0.1)');
-  rect(ctx, blink ? '#5ff0dd' : '#2b6a66', x + 79, y - 94, 3, 3);
+// Comms station: dish, mast and a bank of solar cells. (Was the shelf.)
+function drawComms(ctx: Ctx, x: number, y: number, seed: number) {
+  light(ctx, x + 72, y + 34, 92, 'rgba(96,170,210,0.08)');
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(x + 72, y + 36, 74, 13, 0, 0, Math.PI * 2); ctx.fill();
+  // Rock plinth.
+  rect(ctx, '#120f17', x + 26, y + 28, 92, 10);
+  rect(ctx, '#332a33', x + 28, y + 14, 88, 20);
+  rect(ctx, '#5c4a44', x + 30, y + 14, 84, 4);
+  rect(ctx, '#241e28', x + 32, y + 28, 80, 6);
+  // Solar bank leaning into the light.
+  ctx.save();
+  ctx.translate(x + 34, y - 6);
+  ctx.rotate(-0.16);
+  rect(ctx, '#0c1a2a', -4, -8, 44, 30);
+  for (let cy = 0; cy < 3; cy++) for (let cx = 0; cx < 3; cx++) {
+    rect(ctx, '#2f6da8', cx * 13, cy * 9, 12, 8);
+    rect(ctx, '#4f9ad8', cx * 13, cy * 9, 12, 1);
+  }
+  rect(ctx, '#8fa3c8', -4, -8, 44, 2);
+  rect(ctx, '#3d4152', -4, -8, 3, 30);
+  ctx.restore();
+  // Mast with dish and beacon.
+  rect(ctx, '#2a2b38', x + 84, y - 46, 8, 62);
+  rect(ctx, '#525466', x + 85, y - 46, 2, 62);
+  for (let i = 0; i < 5; i++) rect(ctx, '#3c3d4c', x + 84, y - 36 + i * 12, 8, 2);
+  ctx.save();
+  ctx.translate(x + 94, y - 54);
+  ctx.rotate(0.5);
+  rect(ctx, '#8f97ae', 0, -9, 26, 5);
+  rect(ctx, '#c3ccdb', 0, -12, 26, 5);
+  rect(ctx, '#5a6076', 4, -4, 18, 3);
+  rect(ctx, '#58d6e6', 22, -9, 3, 3);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x + 70, y - 30);
+  ctx.rotate(-0.35);
+  rect(ctx, '#5a6076', 0, -8, 20, 4);
+  rect(ctx, '#8f97ae', 0, -11, 20, 4);
+  ctx.restore();
+  rect(ctx, '#e8743f', x + 66, y - 24, 16, 3);
+  // Cables down to the ground.
+  for (let i = 0; i < 4; i++) rect(ctx, '#161119', x + 60 + i * 10, y - 12 + i * 6, 2, 24 - i * 3);
+  const on = Math.floor(seed * 1.7 + 400) % 2;
+  light(ctx, x + 88, y - 50, 26, on ? 'rgba(255,90,78,0.28)' : 'rgba(255,90,78,0.08)');
+  rect(ctx, on ? '#ff5a4e' : '#5c2620', x + 86, y - 52, 4, 4);
+  rect(ctx, '#6ff08a', x + 30, y + 8, 3, 3);
 }
 
-// A glowing atmosphere vent cracked into the rim — was the window of the
-// old room. The planet's own light leaks out here.
-function drawVent(ctx: Ctx, x: number, y: number, time: number) {
-  light(ctx, x + 24, y + 30, 104, 'rgba(64,170,200,0.2)');
-  rect(ctx, '#0c1219', x + 2, y + 36, 44, 8);
-  rect(ctx, '#2c3d4e', x + 4, y - 8, 40, 46);
-  rect(ctx, '#445c74', x + 6, y - 10, 36, 5);
-  rect(ctx, '#1e2a36', x + 8, y + 30, 32, 8);
-  const pulse = 0.72 + Math.sin(time / 700 + x * 0.02) * 0.18;
+// A solar wing at the rim of the plateau. (Was the window.)
+function drawSolarWing(ctx: Ctx, x: number, y: number, time: number) {
+  light(ctx, x + 24, y + 26, 76, 'rgba(84,160,210,0.12)');
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(x + 24, y + 40, 26, 8, 0, 0, Math.PI * 2); ctx.fill();
+  // Anchor foot.
+  rect(ctx, '#161119', x + 6, y + 30, 36, 10);
+  rect(ctx, '#332a33', x + 8, y + 26, 32, 8);
+  rect(ctx, '#5c4a44', x + 8, y + 26, 32, 2);
+  // Panel, tilted towards the star.
+  ctx.save();
+  ctx.translate(x + 24, y + 8);
+  ctx.rotate(-0.22);
+  rect(ctx, '#0c1a2a', -20, -18, 41, 34);
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    rect(ctx, '#2f6da8', -18 + cx * 10, -16 + cy * 8, 9, 7);
+    rect(ctx, '#5aa6e2', -18 + cx * 10, -16 + cy * 8, 9, 1);
+  }
+  rect(ctx, '#a8b4c6', -20, -18, 41, 2);
+  rect(ctx, '#4a4f62', -20, -18, 2, 34);
+  rect(ctx, '#4a4f62', 19, -18, 2, 34);
+  ctx.restore();
+  // Mast with a status beacon.
+  rect(ctx, '#2a2b38', x + 34, y - 6, 4, 18);
+  const on = Math.floor(time / 700) % 2;
+  light(ctx, x + 36, y - 8, 18, on ? 'rgba(111,240,138,0.3)' : 'rgba(111,240,138,0.08)');
+  rect(ctx, on ? '#6ff08a' : '#2e5c3c', x + 35, y - 9, 3, 3);
+}
+
+// Reactor pod: metal shell, glowing core and steam. (Was the plant.)
+function drawReactor(ctx: Ctx, x: number, y: number, time: number) {
+  const pulse = 0.68 + Math.sin(time / 780 + x * 0.02) * 0.26;
+  light(ctx, x + 48, y + 44, 92, 'rgba(88,214,230,0.16)');
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(x + 48, y + 52, 46, 13, 0, 0, Math.PI * 2); ctx.fill();
+  // Support arms.
+  rect(ctx, '#161119', x + 4, y + 42, 88, 10);
+  rect(ctx, '#332a33', x + 8, y + 38, 80, 8);
+  rect(ctx, '#5c4a44', x + 8, y + 38, 80, 2);
+  // Pod shell.
+  rect(ctx, '#1a1620', x + 16, y + 8, 64, 32);
+  rect(ctx, '#3c3d4c', x + 18, y + 2, 60, 34);
+  rect(ctx, '#525466', x + 20, y, 56, 6);
+  rect(ctx, '#2a2b38', x + 20, y + 28, 56, 6);
+  for (let i = 0; i < 3; i++) rect(ctx, '#22232e', x + 22 + i * 18, y, 2, 32);
+  // Glowing core window.
+  rect(ctx, '#0d1a22', x + 34, y + 6, 28, 24);
   ctx.globalAlpha = pulse;
-  rect(ctx, '#2b6f86', x + 18, y - 4, 5, 10);
-  rect(ctx, '#2b6f86', x + 15, y + 4, 8, 6);
-  rect(ctx, '#2b6f86', x + 18, y + 10, 6, 8);
-  rect(ctx, '#2b6f86', x + 16, y + 18, 8, 7);
-  rect(ctx, '#8fe6fa', x + 20, y - 2, 2, 8);
-  rect(ctx, '#8fe6fa', x + 18, y + 6, 3, 4);
-  rect(ctx, '#8fe6fa', x + 20, y + 12, 2, 6);
-  rect(ctx, '#8fe6fa', x + 19, y + 20, 3, 4);
+  rect(ctx, '#1f6070', x + 38, y + 10, 20, 16);
+  rect(ctx, '#7fe6f6', x + 40, y + 12, 8, 12);
+  rect(ctx, '#d4f6fc', x + 44, y + 14, 3, 8);
   ctx.globalAlpha = 1;
-  rect(ctx, '#222c36', x + 28, y + 2, 12, 3);
-  rect(ctx, '#222c36', x + 8, y + 12, 8, 3);
-  for (let i = 0; i < 3; i++) rect(ctx, '#445c74', x + 8 + i * 13, y + 38, 4, 3);
+  // Coils and pipes.
+  for (let i = 0; i < 3; i++) {
+    rect(ctx, '#e8743f', x + 20 + i * 6, y - 6, 4, 8);
+    rect(ctx, '#ffa860', x + 20 + i * 6, y - 6, 4, 1);
+  }
+  rect(ctx, '#3a2a2a', x + 62, y - 2, 20, 5);
+  rect(ctx, '#54403a', x + 62, y - 2, 20, 2);
+  rect(ctx, '#3a2a2a', x + 2, y + 24, 18, 5);
+  rect(ctx, '#54403a', x + 2, y + 24, 18, 2);
+  const on = Math.floor(time / 640 + x) % 2;
+  light(ctx, x + 74, y + 6, 16, on ? 'rgba(255,90,78,0.3)' : 'rgba(255,90,78,0.08)');
+  rect(ctx, on ? '#ff5a4e' : '#5c2620', x + 72, y + 4, 3, 3);
+  // Steam venting off the pod.
+  for (let i = 0; i < 3; i++) {
+    const rise = (time / 90 + i * 46) % 70;
+    ctx.globalAlpha = (1 - rise / 70) * 0.2;
+    const g = ctx.createRadialGradient(x + 48, y - rise, 1, x + 48, y - rise, 16);
+    g.addColorStop(0, 'rgba(200,226,236,0.9)');
+    g.addColorStop(1, 'rgba(200,226,236,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x + 32, y - rise - 16, 32, 32);
+  }
+  ctx.globalAlpha = 1;
 }
 
-// A cluster of glowing crystals — was the plant of the old room.
-function drawCrystal(ctx: Ctx, x: number, y: number, time: number) {
-  const shimmer = 0.82 + Math.sin(time / 900 + x * 0.04) * 0.18;
-  light(ctx, x + 24, y + 12, 76, 'rgba(90,205,225,0.2)');
-  const shaft = ctx.createLinearGradient(x + 24, y - 20, x + 24, y + 26);
-  shaft.addColorStop(0, 'rgba(127,224,242,0)');
-  shaft.addColorStop(1, 'rgba(127,224,242,0.12)');
-  ctx.fillStyle = shaft;
-  ctx.fillRect(x + 10, y - 20, 28, 46);
-  ctx.fillStyle = 'rgba(4,8,14,0.4)';
-  ctx.beginPath(); ctx.ellipse(x + 24, y + 32, 24, 8, 0, 0, Math.PI * 2); ctx.fill();
-  rect(ctx, '#1e2a36', x + 8, y + 24, 34, 8);
-  rect(ctx, '#2c3d4e', x + 10, y + 26, 30, 4);
-  const shard = (sx: number, sy: number, h: number, w: number) => {
-    for (let i = 0; i < h; i++) {
-      const ww = Math.max(1, w - i * ((w - 1) / h));
-      const ox = Math.round((w - ww) / 2);
-      rect(ctx, '#22455e', sx + ox, sy - i, Math.round(ww), 1);
-      if (i < h - 1) rect(ctx, '#2d7a96', sx + ox + 1, sy - i, Math.max(1, Math.round(ww) - 2), 1);
-    }
-    ctx.globalAlpha = shimmer;
-    rect(ctx, '#7fe0f2', sx + Math.round(w / 2) - 1, sy - h + 1, 1, h - 2);
-    rect(ctx, '#d4f6fc', sx + Math.round(w / 2) - 1, sy - h, 1, 2);
-    ctx.globalAlpha = 1;
-  };
-  shard(x + 12, y + 24, 22, 9);
-  shard(x + 22, y + 26, 30, 11);
-  shard(x + 33, y + 25, 17, 7);
-  rect(ctx, '#2c3d4e', x + 6, y + 22, 5, 4);
-  rect(ctx, '#445c74', x + 38, y + 21, 6, 5);
-}
-
-// The exit beacon: a teleport pad powered by the planet's atmosphere.
+// The exit: a docking gate with a lit bay floor.
 function drawPortal(ctx: Ctx, allOpened: boolean, time: number) {
   const cx = 14 * TILE_SIZE + 48;
   const cy = TILE_SIZE + 20;
   const pulse = 0.65 + Math.sin(time / 650) * 0.2;
-  light(ctx, cx, cy, 185, allOpened ? 'rgba(101,235,170,0.3)' : 'rgba(55,165,171,0.16)');
-  ctx.fillStyle = 'rgba(4,8,14,0.45)';
-  ctx.beginPath(); ctx.ellipse(cx, cy + 22, 60, 16, 0, 0, Math.PI * 2); ctx.fill();
-  // Pad platform.
-  rect(ctx, '#141c25', cx - 52, cy + 4, 104, 22);
-  rect(ctx, '#374552', cx - 48, cy + 2, 96, 20);
-  rect(ctx, '#59687a', cx - 44, cy + 2, 88, 3);
-  rect(ctx, '#101720', cx - 42, cy + 17, 84, 5);
-  // Pylons.
-  rect(ctx, '#374552', cx - 58, cy - 36, 11, 46);
-  rect(ctx, '#59687a', cx - 58, cy - 38, 11, 4);
-  rect(ctx, '#374552', cx + 47, cy - 36, 11, 46);
-  rect(ctx, '#59687a', cx + 47, cy - 38, 11, 4);
-  rect(ctx, allOpened ? '#92dfac' : '#63c4d8', cx - 56, cy - 30, 3, 8);
-  rect(ctx, allOpened ? '#92dfac' : '#63c4d8', cx + 53, cy - 30, 3, 8);
-  // Energy column.
+  light(ctx, cx, cy, 190, allOpened ? 'rgba(101,235,170,0.3)' : 'rgba(88,214,230,0.16)');
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(cx, cy + 24, 62, 16, 0, 0, Math.PI * 2); ctx.fill();
+  // Bay platform with hazard markings.
+  rect(ctx, '#120f17', cx - 54, cy + 6, 108, 22);
+  rect(ctx, '#2b2a36', cx - 50, cy + 2, 100, 22);
+  rect(ctx, '#3c3d4c', cx - 46, cy + 2, 92, 3);
+  rect(ctx, '#1a1a24', cx - 44, cy + 18, 88, 6);
+  for (let i = 0; i < 6; i++) {
+    rect(ctx, '#c8a24a', cx - 42 + i * 14, cy + 6, 6, 4);
+    rect(ctx, '#2a2b38', cx - 36 + i * 14, cy + 6, 6, 4);
+  }
+  // Pylons with status lights.
+  for (const side of [-1, 1]) {
+    const px = cx + side * 58;
+    rect(ctx, '#120f17', px - 6, cy - 34, 13, 46);
+    rect(ctx, '#3c3d4c', px - 7, cy - 40, 13, 46);
+    rect(ctx, '#525466', px - 7, cy - 42, 13, 4);
+    rect(ctx, '#2a2b38', px - 5, cy - 30, 9, 6);
+    rect(ctx, allOpened ? '#92dfac' : '#63c4d8', px - 3, cy - 28, 5, 2);
+    light(ctx, px, cy - 26, 18, allOpened ? 'rgba(146,223,172,0.24)' : 'rgba(99,196,216,0.2)');
+  }
+  // Energy column and pad ring.
   const beamAlpha = allOpened ? 0.18 + Math.sin(time / 500) * 0.06 : 0.08;
-  const beam = ctx.createLinearGradient(0, cy - 96, 0, cy + 14);
+  const beam = ctx.createLinearGradient(0, cy - 100, 0, cy + 16);
   beam.addColorStop(0, 'rgba(146,223,172,0)');
   beam.addColorStop(1, allOpened ? `rgba(146,223,172,${beamAlpha})` : `rgba(99,196,216,${beamAlpha})`);
   ctx.fillStyle = beam;
-  ctx.fillRect(cx - 26, cy - 96, 52, 110);
-  // Pad ring.
+  ctx.fillRect(cx - 28, cy - 100, 56, 116);
   ctx.globalAlpha = pulse;
   ctx.strokeStyle = allOpened ? '#b2efc2' : '#63c4d8';
   ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(cx, cy + 11, 36, 11, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(cx, cy + 12, 38, 11, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.globalAlpha = 1;
-  rect(ctx, allOpened ? '#b2efc2' : '#a2d8e2', cx - 18, cy + 9, 36, 2);
+  rect(ctx, allOpened ? '#b2efc2' : '#a2d8e2', cx - 20, cy + 10, 40, 2);
+  rect(ctx, '#58d6e6', cx - 12, cy + 2, 24, 3);
   if (allOpened) {
-    for (let i = 0; i < 7; i++) {
-      const drift = (time / 9 + i * 43) % 130;
+    for (let i = 0; i < 8; i++) {
+      const drift = (time / 9 + i * 41) % 130;
       ctx.globalAlpha = (1 - drift / 130) * 0.75;
-      rect(ctx, '#c8f0d8', cx - 34 + i * 11, cy + 8 - drift, 2, 2);
+      rect(ctx, '#c8f0d8', cx - 36 + i * 10, cy + 8 - drift, 2, 2);
     }
     ctx.globalAlpha = 1;
   }
 }
 
-// Small broken satellites scattered on the planet — they hold the mission
-// data that used to sit inside the chests.
+// Crashed surveillance satellites holding the mission data.
 function drawSatellite(ctx: Ctx, chest: ChestData, next: boolean, time: number, preview: boolean, active: boolean) {
   const x = chest.col * TILE_SIZE + 24;
   const y = chest.row * TILE_SIZE + 24;
   const open = chest.opened;
-  light(ctx, x, y + 12, 50, open ? 'rgba(120,190,170,0.10)' : 'rgba(120,205,228,0.13)');
+  light(ctx, x, y + 13, 52, open ? 'rgba(160,140,120,0.08)' : 'rgba(96,190,220,0.12)');
   if (next || active) {
-    light(ctx, x, y + 5, 83 + Math.sin(time / 550) * 7, 'rgba(72,221,174,0.24)');
-    const pulse = ((time / 1400) % 1);
+    light(ctx, x, y + 5, 86 + Math.sin(time / 550) * 7, 'rgba(72,221,174,0.24)');
+    const pulse = (time / 1400) % 1;
     ctx.globalAlpha = (1 - pulse) * (next ? 0.5 : 0.3);
     ctx.strokeStyle = '#7fe3c0';
     ctx.lineWidth = 1;
@@ -491,26 +818,29 @@ function drawSatellite(ctx: Ctx, chest: ChestData, next: boolean, time: number, 
       ctx.globalAlpha = 1;
     }
   }
-  ctx.fillStyle = 'rgba(4,8,14,0.42)';
-  ctx.beginPath(); ctx.ellipse(x, y + 15, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(4,4,9,0.5)';
+  ctx.beginPath(); ctx.ellipse(x, y + 15, 21, 6, 0, 0, Math.PI * 2); ctx.fill();
   ctx.save();
   ctx.translate(x, y);
-  const HI = open ? '#7c8692' : '#b4c2d0';
-  const M = open ? '#5c656f' : '#7c8894';
-  const DK = open ? '#424b55' : '#525c68';
-  const DK2 = '#2a3038';
-  const PANEL = open ? '#1a2f42' : '#22455e';
-  const CELL = open ? '#2a4f6c' : '#37719c';
-  // Broken wing lying on the ground (left).
-  rect(ctx, '#0d1620', -31, 17, 24, 3);
-  rect(ctx, PANEL, -29, 6, 21, 12);
-  rect(ctx, CELL, -27, 8, 7, 8);
-  rect(ctx, CELL, -18, 8, 7, 8);
-  // Body: layered metal panels with a slight tilt.
+  const HI = open ? '#7f8794' : '#b8c2ce';
+  const M = open ? '#5d656f' : '#7d8794';
+  const DK = open ? '#414952' : '#525c68';
+  const DK2 = '#242a32';
+  const CELL = open ? '#24506e' : '#2f6da8';
+  const CELL_HI = open ? '#3d7394' : '#5aa6e2';
+  const GOLD = open ? '#7c6a44' : '#b99a5c';
+  // Broken wing on the ground (left).
+  rect(ctx, '#0d1016', -32, 17, 25, 3);
+  rect(ctx, '#0c1a2a', -30, 6, 22, 12);
+  rect(ctx, CELL, -28, 8, 8, 8);
+  rect(ctx, CELL, -19, 8, 8, 8);
+  rect(ctx, '#4a4f62', -30, 6, 22, 1);
+  // Hull: foil-wrapped body with panel seams.
   rect(ctx, DK2, -15, -1, 32, 16);
   rect(ctx, M, -16, -4, 32, 16);
   rect(ctx, HI, -15, -5, 30, 3);
-  rect(ctx, DK, -14, 8, 28, 4);
+  rect(ctx, GOLD, -14, 8, 12, 4);
+  rect(ctx, DK, 0, 8, 14, 4);
   rect(ctx, DK2, -6, -4, 2, 16);
   rect(ctx, DK2, 6, -4, 2, 16);
   rect(ctx, HI, -13, -1, 2, 2);
@@ -525,25 +855,32 @@ function drawSatellite(ctx: Ctx, chest: ChestData, next: boolean, time: number, 
   rect(ctx, M, 5, -24 + droop, 9, 3);
   rect(ctx, HI, 7, -25 + droop, 5, 2);
   // Attached wing, cracked upward (right).
-  rect(ctx, '#0d1620', 16, -1, 16, 3);
-  rect(ctx, PANEL, 17, -14, 13, 14);
-  rect(ctx, CELL, 19, -12, 9, 10);
+  rect(ctx, '#0d1016', 16, -1, 16, 3);
+  rect(ctx, '#0c1a2a', 17, -15, 15, 16);
+  for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 2; cx++) {
+    rect(ctx, CELL, 18 + cx * 7, -13 + cy * 7, 6, 6);
+    rect(ctx, CELL_HI, 18 + cx * 7, -13 + cy * 7, 6, 1);
+  }
+  rect(ctx, '#4a4f62', 17, -15, 15, 1);
   rect(ctx, DK, 14, -6, 6, 8);
-  // Lights.
+  // Hatch glow and status lights.
   if (!open) {
+    light(ctx, 0, -6, 18, 'rgba(255,180,94,0.22)');
+    rect(ctx, '#ffb45e', -3, -8, 5, 3);
     const blink = Math.floor(time / 500) % 2;
-    light(ctx, -2, -6, 15, blink ? 'rgba(232,87,79,0.3)' : 'rgba(232,87,79,0.1)');
-    rect(ctx, blink ? '#ff6a60' : '#6e2c26', -4, -8, 3, 3);
-    light(ctx, 3, -6, 13, 'rgba(79,210,196,0.26)');
-    rect(ctx, '#5ff0dd', 1, -8, 2, 2);
+    light(ctx, 12, -22, 14, blink ? 'rgba(255,90,78,0.3)' : 'rgba(255,90,78,0.1)');
+    rect(ctx, blink ? '#ff5a4e' : '#6e2c26', 10, -24, 3, 3);
+    light(ctx, -12, 2, 12, 'rgba(111,240,138,0.24)');
+    rect(ctx, '#6ff08a', -13, 1, 2, 2);
   } else {
-    rect(ctx, '#3a424c', -4, -8, 3, 3);
-    rect(ctx, '#2f5f5c', 1, -8, 2, 2);
+    rect(ctx, '#4a4f62', -3, -8, 5, 3);
+    rect(ctx, '#2f5f5c', 10, -24, 3, 3);
+    rect(ctx, '#2c4a38', -13, 1, 2, 2);
   }
   if (!preview) {
     ctx.font = '8px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = open ? '#729484' : next ? '#ccdfb7' : '#84988b';
+    ctx.fillStyle = open ? '#7d9488' : next ? '#ccdfb7' : '#8b9a8f';
     ctx.fillText(String(chest.id + 1).padStart(2, '0'), 0, -31);
     if (next) {
       const dy = Math.round(Math.sin(time / 300) * 3);
@@ -564,96 +901,102 @@ function drawSatellite(ctx: Ctx, chest: ChestData, next: boolean, time: number, 
   ctx.restore();
 }
 
-// Armed astronaut guard protecting one of the satellites. Purely visual.
+// Human guard in a light suit: open helmet, face visible, rifle at the ready.
+// Purely visual — never touches the collision grid.
 function drawGuard(ctx: Ctx, x: number, y: number, facing: number, walk: number, time: number, id: number) {
-  ctx.fillStyle = 'rgba(3,7,12,0.32)';
-  ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 11, 4, 0, 0, Math.PI * 2); ctx.fill();
-  const bob = walk > 0 ? -Math.abs(Math.sin(walk * Math.PI * 2)) * 1.6 : Math.sin(time / 760 + id * 2.1) * 0.7;
-  light(ctx, x + facing * 15, y - 24, 26, 'rgba(255,214,150,0.07)');
+  ctx.fillStyle = 'rgba(3,3,8,0.34)';
+  ctx.beginPath(); ctx.ellipse(x + 1, y + 1, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+  const breathe = Math.sin(time / 900 + id * 1.9) * 0.6;
+  const bob = walk > 0 ? -Math.abs(Math.sin(walk * Math.PI * 2)) * 1.8 : breathe;
+  light(ctx, x + facing * 16, y - 26, 24, 'rgba(255,206,150,0.06)');
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y + bob));
   ctx.scale(facing, 1);
   const step = walk > 0 ? Math.round(Math.sin(walk * Math.PI * 2) * 2) : 0;
-  // Legs with a clear gap; boots and knee pads.
-  rect(ctx, '#5b6774', -7 - step, -17, 5, 13);
-  rect(ctx, '#8f9ba9', -7 - step, -17, 2, 13);
-  rect(ctx, '#232b33', -8 - step, -4, 6, 4);
-  rect(ctx, '#39434c', -8 - step, -4, 6, 1);
-  rect(ctx, '#6d7a88', 2 + step, -17, 4, 13);
-  rect(ctx, '#a8b4c2', 2 + step, -17, 2, 13);
-  rect(ctx, '#2a323b', 2 + step, -4, 5, 5);
-  rect(ctx, '#4a555f', 2 + step, -4, 5, 1);
-  rect(ctx, '#465160', -7 - step, -11, 5, 2);
-  rect(ctx, '#465160', 2 + step, -12, 4, 2);
-  rect(ctx, 'rgba(8,14,20,0.5)', -1, -17, 2, 13);
-  // Hips.
-  rect(ctx, '#7b8894', -8, -19, 15, 5);
-  rect(ctx, '#59656f', -8, -17, 15, 3);
-  // Life-support backpack and antenna.
-  rect(ctx, '#4c565e', -14, -35, 7, 17);
-  rect(ctx, '#66727c', -14, -35, 7, 2);
-  rect(ctx, '#2a323b', -13, -25, 5, 4);
-  rect(ctx, '#e8743f', -13, -21, 5, 2);
-  rect(ctx, '#465160', -12, -43, 2, 8);
-  rect(ctx, '#ff6a60', -12, -44, 2, 2);
-  // Torso with lit left edge and shaded side.
-  rect(ctx, '#a8b4c2', -8, -34, 16, 16);
-  rect(ctx, '#dce6ee', -8, -34, 4, 16);
-  rect(ctx, '#8592a0', 5, -34, 3, 16);
-  rect(ctx, '#7b8894', -8, -20, 16, 2);
-  rect(ctx, '#c3cfdb', -4, -33, 8, 8);
-  rect(ctx, '#465160', -2, -32, 5, 6);
-  rect(ctx, '#5ff0dd', -1, -31, 2, 2);
-  rect(ctx, '#e8743f', -1, -28, 2, 1);
-  rect(ctx, '#e8743f', 6, -34, 3, 3);
-  // Rounded shoulder caps.
-  rect(ctx, '#b8c4d0', -11, -34, 4, 5);
-  rect(ctx, '#e2ebf2', -11, -34, 2, 5);
-  rect(ctx, '#b8c4d0', 8, -33, 4, 5);
-  // Arms reaching to the rifle.
-  rect(ctx, '#a8b4c2', -10, -32, 4, 8);
-  rect(ctx, '#dce6ee', -10, -32, 2, 8);
-  rect(ctx, '#8f9ba9', -8, -26, 6, 5);
-  rect(ctx, '#a8b4c2', 9, -31, 4, 8);
-  rect(ctx, '#8f9ba9', 6, -25, 6, 4);
-  // Compact carbine held at low ready: stock, receiver, barrel, magazine.
-  rect(ctx, '#20262c', -13, -25, 5, 5);
-  rect(ctx, '#39434c', -13, -25, 5, 1);
-  rect(ctx, '#10161c', -9, -26, 17, 6);
-  rect(ctx, '#2c3742', -9, -26, 17, 1);
-  rect(ctx, '#39434c', -9, -23, 17, 1);
-  rect(ctx, '#0e1318', 8, -25, 7, 3);
-  rect(ctx, '#3c4854', 8, -25, 7, 1);
-  rect(ctx, '#202b34', 15, -25, 3, 4);
-  rect(ctx, '#1c232a', -2, -21, 4, 6);
-  rect(ctx, '#39434c', -2, -21, 4, 1);
-  rect(ctx, '#2a323b', 4, -20, 3, 4);
-  rect(ctx, '#465160', 0, -28, 6, 3);
-  rect(ctx, '#7c8ea2', 0, -28, 6, 1);
-  rect(ctx, '#5fb8d0', 4, -27, 1, 1);
-  rect(ctx, '#39434c', -7, -29, 2, 3);
-  // Gloved hands on the grip and the fore-end.
-  rect(ctx, '#e8743f', -6, -23, 3, 4);
-  rect(ctx, '#c25b2c', -6, -20, 3, 1);
-  rect(ctx, '#e8743f', 5, -24, 3, 4);
-  rect(ctx, '#c25b2c', 5, -21, 3, 1);
-  // Neck ring and helmet.
-  rect(ctx, '#8592a0', -4, -37, 9, 3);
-  rect(ctx, '#a8b4c2', -7, -52, 15, 13);
-  rect(ctx, '#eef6fb', -7, -52, 4, 13);
-  rect(ctx, '#eef6fb', -8, -49, 17, 10);
-  rect(ctx, '#c3cfdb', 6, -51, 3, 11);
-  rect(ctx, '#b0bcc8', -8, -41, 17, 2);
-  rect(ctx, '#e8743f', -7, -52, 12, 2);
-  rect(ctx, '#4a5560', -4, -50, 11, 8);
-  rect(ctx, '#0e171f', -4, -50, 11, 7);
-  rect(ctx, '#243440', 1, -50, 3, 2);
-  const glint = 0.5 + Math.sin(time / 520 + id * 1.7) * 0.35;
-  ctx.globalAlpha = glint;
-  rect(ctx, '#8fe6fa', -2, -49, 3, 2);
-  rect(ctx, '#5fb8d0', 1, -47, 2, 1);
-  ctx.globalAlpha = 1;
-  rect(ctx, '#39434c', -7, -45, 2, 4);
+  // Legs: slim, clearly separated, with boots and knee pads.
+  rect(ctx, '#3f4a56', -6 - step, -18, 4, 13);
+  rect(ctx, '#6d7a88', -5 - step, -18, 2, 13);
+  rect(ctx, '#1c222a', -7 - step, -5, 6, 5);
+  rect(ctx, '#2b333c', -6 - step, -5, 4, 1);
+  rect(ctx, '#46525f', 2 + step, -19, 4, 14);
+  rect(ctx, '#8794a2', 2 + step, -19, 2, 14);
+  rect(ctx, '#232b34', 2 + step, -5, 5, 5);
+  rect(ctx, '#38424c', 2 + step, -5, 4, 1);
+  rect(ctx, '#525f6d', -6 - step, -11, 4, 2);
+  rect(ctx, '#525f6d', 2 + step, -12, 4, 2);
+  // Utility belt with pouches.
+  rect(ctx, '#2b333c', -7, -22, 14, 4);
+  rect(ctx, '#c8a24a', -2, -22, 3, 4);
+  rect(ctx, '#3f4a56', -8, -21, 2, 3);
+  rect(ctx, '#3f4a56', 6, -21, 2, 3);
+  // Compact backpack.
+  rect(ctx, '#39434c', -12, -38, 6, 16);
+  rect(ctx, '#55616c', -12, -38, 6, 2);
+  rect(ctx, '#e8743f', -11, -26, 4, 2);
+  // Torso: light suit with a darker chest rig.
+  rect(ctx, '#aab6c2', -8, -38, 15, 17);
+  rect(ctx, '#dbe4ec', -8, -38, 4, 17);
+  rect(ctx, '#8794a2', 5, -38, 2, 17);
+  rect(ctx, '#46525f', -5, -35, 10, 9);
+  rect(ctx, '#2b333c', -3, -34, 6, 5);
+  rect(ctx, '#6ff08a', -2, -33, 2, 2);
+  rect(ctx, '#e8743f', -5, -30, 10, 1);
+  rect(ctx, '#e8743f', 6, -38, 2, 3);
+  // Shoulders and arms holding the carbine.
+  rect(ctx, '#c3cfdb', -10, -38, 3, 4);
+  rect(ctx, '#c3cfdb', 8, -38, 3, 4);
+  rect(ctx, '#aab6c2', -10, -35, 4, 8);
+  rect(ctx, '#dbe4ec', -10, -35, 2, 8);
+  rect(ctx, '#8794a2', -8, -29, 6, 5);
+  rect(ctx, '#aab6c2', 8, -35, 4, 8);
+  rect(ctx, '#8794a2', 5, -29, 6, 4);
+  // Carbine at low ready.
+  rect(ctx, '#20262c', -12, -28, 5, 5);
+  rect(ctx, '#39434c', -12, -28, 5, 1);
+  rect(ctx, '#10161c', -8, -29, 17, 6);
+  rect(ctx, '#2c3742', -8, -29, 17, 1);
+  rect(ctx, '#39434c', -8, -26, 17, 1);
+  rect(ctx, '#0e1318', 9, -28, 7, 3);
+  rect(ctx, '#3c4854', 9, -28, 7, 1);
+  rect(ctx, '#202b34', 16, -28, 3, 4);
+  rect(ctx, '#1c232a', -2, -24, 4, 6);
+  rect(ctx, '#39434c', -2, -24, 4, 1);
+  rect(ctx, '#2a323b', 4, -23, 3, 4);
+  rect(ctx, '#465160', 0, -31, 6, 3);
+  rect(ctx, '#7c8ea2', 0, -31, 6, 1);
+  rect(ctx, '#5fb8d0', 4, -30, 1, 1);
+  // Bare gloved hands on grip and fore-end.
+  rect(ctx, '#e8743f', -6, -26, 3, 4);
+  rect(ctx, '#c25b2c', -6, -23, 3, 1);
+  rect(ctx, '#e8743f', 5, -27, 3, 4);
+  rect(ctx, '#c25b2c', 5, -24, 3, 1);
+  // Neck and head: the helmet is open, so the face reads.
+  rect(ctx, '#8f7a6c', -3, -41, 7, 4);
+  const look = Math.sin(time / 2100 + id * 2.3) > 0.55 ? 1 : 0;
+  rect(ctx, '#c98f6a', -4, -52, 10, 12);
+  rect(ctx, '#e0ae86', -3, -51, 6, 11);
+  rect(ctx, '#eabf9a', -3, -51, 4, 9);
+  rect(ctx, '#b07a58', 4, -49, 2, 8);
+  rect(ctx, '#2b1e1c', -5, -53, 11, 4);
+  rect(ctx, '#241916', -5, -50, 3, 5);
+  rect(ctx, '#241916', 4, -51, 3, 6);
+  rect(ctx, '#1d1512', -3, -50, 2, 2);
+  if (look) rect(ctx, '#1d1512', 2, -46, 1, 2);
+  else rect(ctx, '#1d1512', 1, -46, 1, 2);
+  rect(ctx, '#a87454', -1, -44, 3, 1);
+  rect(ctx, '#2b1e1c', -3, -48, 3, 1);
+  rect(ctx, '#8f7a6c', 5, -47, 2, 3);
+  // Open helmet shell: side panels and a rim over the crown.
+  rect(ctx, '#59656f', -7, -50, 2, 9);
+  rect(ctx, '#7f8b96', -7, -50, 1, 9);
+  rect(ctx, '#59656f', 5, -50, 2, 9);
+  rect(ctx, '#7f8b96', 6, -50, 1, 9);
+  rect(ctx, '#46525f', -6, -54, 12, 2);
+  rect(ctx, '#6b7883', -5, -55, 10, 2);
+  rect(ctx, '#e8743f', -5, -55, 10, 1);
+  // Headset mic.
+  rect(ctx, '#2b333c', -7, -47, 2, 2);
+  rect(ctx, '#2b333c', -5, -44, 3, 1);
   ctx.restore();
 }
 
@@ -1010,6 +1353,7 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
 const furniture = MAP_TILES.flatMap((row, r) => row.flatMap((tile, c) => {
   if (![2, 3, 4, 5].includes(tile)) return [];
   if ((tile === 2 || tile === 3) && row[c - 1] === tile) return [];
+  if (tile === 5 && (row[c - 1] === 5 || (r > 0 && MAP_TILES[r - 1][c] === 5))) return [];
   return [{ tile, c, r, depth: r * TILE_SIZE + 43 }];
 }));
 
@@ -1152,8 +1496,8 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
           const hx = 340 + i * 420 + Math.sin(time / 9000 + i * 2.1) * 60;
           const hy = 420 + i * 300 + Math.cos(time / 11000 + i * 1.7) * 44;
           const g = ctx.createRadialGradient(hx, hy, 10, hx, hy, 300);
-          g.addColorStop(0, 'rgba(143,180,200,0.065)');
-          g.addColorStop(1, 'rgba(143,180,200,0)');
+          g.addColorStop(0, 'rgba(152,124,182,0.06)');
+          g.addColorStop(1, 'rgba(152,124,182,0)');
           ctx.fillStyle = g;
           ctx.fillRect(hx - 300, hy - 300, 600, 600);
         }
@@ -1167,10 +1511,10 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
           const y = item.r * TILE_SIZE;
           if (x * zoom + offsetX < -220 || x * zoom + offsetX > width + 100 || y * zoom + offsetY < -150 || y * zoom + offsetY > height + 100) continue;
           layers.push({ depth: item.depth, draw: () => {
-            if (item.tile === 2) drawWreck(ctx, x, y, time);
-            if (item.tile === 3) drawAntenna(ctx, x, y, item.r);
-            if (item.tile === 4) drawVent(ctx, x, y, time);
-            if (item.tile === 5) drawCrystal(ctx, x, y, time);
+            if (item.tile === 2) drawModule(ctx, x, y, time, item.r * 31 + item.c);
+            if (item.tile === 3) drawComms(ctx, x, y, item.r);
+            if (item.tile === 4) drawSolarWing(ctx, x, y, time);
+            if (item.tile === 5) drawReactor(ctx, x, y, time);
           } });
         }
       }
@@ -1209,8 +1553,8 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
           const wy = wisps[i][1] - rise;
           const alpha = 0.11 * (1 - rise / 190);
           const g = ctx.createRadialGradient(wx, wy, 2, wx, wy, 34);
-          g.addColorStop(0, `rgba(168,200,216,${alpha.toFixed(3)})`);
-          g.addColorStop(1, 'rgba(168,200,216,0)');
+          g.addColorStop(0, `rgba(206,182,198,${alpha.toFixed(3)})`);
+          g.addColorStop(1, 'rgba(206,182,198,0)');
           ctx.fillStyle = g;
           ctx.fillRect(wx - 34, wy - 34, 68, 68);
         }
@@ -1219,7 +1563,7 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
           const wx = (hash(i, 81) % 1200) + Math.sin(time / 7000 + i * 1.3) * 42 + 120;
           const wy = (hash(i, 83) % 1200) + Math.cos(time / 8200 + i * 1.1) * 32 + 120;
           ctx.globalAlpha = 0.2 + 0.12 * Math.sin(time / 900 + i * 2);
-          rect(ctx, i % 3 ? '#8fb4c8' : '#c8d8e4', wx, wy, 2, 2);
+          rect(ctx, i % 3 ? '#d8b48c' : '#c9d6e6', wx, wy, 2, 2);
         }
         ctx.globalAlpha = 1;
       }
@@ -1262,19 +1606,19 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
       const screenY = position.y * zoom + offsetY;
       // Planet-light: a soft halo of the atmosphere around the player.
       const halo = ctx.createRadialGradient(screenX, screenY, height * 0.12, screenX, screenY, Math.max(width, height) * 0.72);
-      halo.addColorStop(0, 'rgba(80,160,200,0.09)');
-      halo.addColorStop(1, 'rgba(80,160,200,0)');
+      halo.addColorStop(0, 'rgba(120,96,186,0.09)');
+      halo.addColorStop(1, 'rgba(120,96,186,0)');
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, width, height);
       const vignette = ctx.createRadialGradient(width * 0.55, height * 0.5, height * 0.1, width * 0.5, height * 0.5, Math.max(width, height) * 0.77);
       vignette.addColorStop(0, 'transparent');
-      vignette.addColorStop(1, 'rgba(2,4,10,0.58)');
+      vignette.addColorStop(1, 'rgba(5,3,12,0.6)');
       ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height);
       for (let i = 0; i < 20; i++) {
         const x = (hash(i, 3) % Math.max(1, width) + Math.sin(time / 5000 + i) * 13);
         const y = (hash(i, 5) % Math.max(1, height) - time * 0.005 * (1 + i % 3) + height * 10) % height;
         ctx.globalAlpha = 0.08 + Math.sin(time / 1200 + i) * 0.06;
-        rect(ctx, '#7fa8bd', x, y, 2, 2);
+        rect(ctx, '#b9a8c9', x, y, 2, 2);
       }
       ctx.globalAlpha = 1;
       canvas.dataset.playerScreenX = String(Math.round(screenX));
