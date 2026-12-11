@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { articleData } from '../data/article';
-import { ArrowIcon, ChestIcon } from './Icons';
+import { ArrowIcon } from './Icons';
 import type { GuideTarget } from '../utils/guide';
 
 interface Props {
@@ -18,15 +18,84 @@ interface Props {
 
 type DialogPhase = 'reading' | 'choice' | 'questions' | 'answer';
 
+/** "Baú 3" vira "Baú número 3"; rótulos fora do padrão passam direto. */
+function chestTitle(label: string): string {
+  const match = /^baú\s*(\d+)$/i.exec(label.trim());
+  return match ? `Baú número ${match[1]}` : label;
+}
+
 // Cada linha do bloco é um parágrafo; linhas iniciadas por "# " são subtítulos.
-function ArticleBlock({ text }: { text: string }) {
+// O texto é digitado caractere a caractere, como num terminal. O bloco nasce
+// digitando (estado inicial), então o atributo data-typing nunca mente: "done"
+// só aparece quando o texto inteiro já está na tela.
+function ArticleBlock({
+  text, blockIndex, skipRef,
+}: {
+  text: string;
+  blockIndex: number;
+  skipRef: React.MutableRefObject<() => void>;
+}) {
+  const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [typed, setTyped] = useState(reduced ? text.length : 0);
+  const [typing, setTyping] = useState(!reduced);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (reduced) return;
+    const total = text.length;
+    // Blocos curtos saem num ritmo natural; os longos nunca passam de ~1.9s.
+    const charsPerSecond = Math.max(320, total / 1.9);
+    const startedAt = performance.now();
+    let raf = requestAnimationFrame(function tick(now) {
+      const chars = Math.min(total, Math.floor(((now - startedAt) / 1000) * charsPerSecond));
+      setTyped(chars);
+      if (chars < total) raf = requestAnimationFrame(tick);
+      else setTyping(false);
+    });
+    const skip = () => { cancelAnimationFrame(raf); setTyped(total); setTyping(false); };
+    skipRef.current = skip;
+    return () => { cancelAnimationFrame(raf); skipRef.current = () => {}; };
+  }, [text, reduced, skipRef]);
+
+  // Acompanha a linha enquanto ela é digitada.
+  useEffect(() => {
+    if (!typing) return;
+    const scroll = containerRef.current?.closest('.dialog-scroll') as HTMLElement | null;
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+  });
+
+  let offset = 0;
+  const lines = text.split('\n').map(line => {
+    const start = offset;
+    offset += line.length + 1;
+    return { line, start };
+  });
+
   return (
-    <div className="dialog-paragraph" data-testid="article-block">
-      {text.split('\n').map((line, i) =>
-        line.startsWith('# ')
-          ? <h3 key={i} className="dialog-subheading">{line.slice(2)}</h3>
-          : <p key={i} className="dialog-line">{line}</p>,
-      )}
+    <div
+      ref={containerRef}
+      className="dialog-paragraph"
+      data-testid="article-block"
+      data-block-index={blockIndex}
+      data-typing={typing ? 'running' : 'done'}
+    >
+      {lines.map(({ line, start }, i) => {
+        const isSubheading = line.startsWith('# ');
+        const content = isSubheading ? line.slice(2) : line;
+        const contentStart = start + (isSubheading ? 2 : 0);
+        const visible = Math.max(0, Math.min(content.length, typed - contentStart));
+        // Cursor piscando na linha que está sendo digitada (ou no fim, pronto).
+        const active = typing ? typed >= start && typed < start + line.length + 1 : i === lines.length - 1;
+        const body = (
+          <>
+            {content.slice(0, visible)}
+            {active && <span className="term-cursor" aria-hidden="true" />}
+          </>
+        );
+        return isSubheading
+          ? <h3 key={i} className="dialog-subheading">{body}</h3>
+          : <p key={i} className="dialog-line">{body}</p>;
+      })}
     </div>
   );
 }
@@ -41,6 +110,7 @@ export default function DialogBox({
   const [customQ, setCustomQ] = useState('');
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const skipTypingRef = useRef<() => void>(() => {});
 
   // O foco vai para o próprio diálogo (não para um botão), para que a tecla
   // usada para abrir o baú nunca acione "X" ou "PRÓXIMO" sem querer.
@@ -79,15 +149,36 @@ export default function DialogBox({
     setPhase('answer');
   };
 
+  // Durante a digitação, o primeiro clique/tecla completa o texto na hora.
+  // "X" e ESC continuam fechando direto — são ações explícitas.
+  const isTyping = () => !!dialogRef.current?.querySelector('[data-typing="running"]');
+
+  const handleClickCapture = (e: React.MouseEvent) => {
+    if (!isTyping()) return;
+    if ((e.target as HTMLElement).closest('.dialog-close')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    skipTypingRef.current();
+  };
+
+  const handleKeyDownCapture = (e: React.KeyboardEvent) => {
+    if (!isTyping() || e.key === 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    skipTypingRef.current();
+  };
+
   return (
     <div className="dialog-positioner">
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="thought-bubble chest-dialog animate-slide-up"
+        className="chest-dialog animate-terminal-open"
         role="dialog"
         aria-modal="true"
         aria-labelledby="chest-dialog-title"
+        onClickCapture={handleClickCapture}
+        onKeyDownCapture={handleKeyDownCapture}
         onKeyDown={e => {
           if (e.key !== 'Tab') return;
           const elements = dialogRef.current?.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]');
@@ -100,10 +191,8 @@ export default function DialogBox({
         }}
       >
         <div className="dialog-header">
-          <ChestIcon size={23} />
-          <span id="chest-dialog-title" className="dialog-heading">
-            {chestLabel} <span className="dialog-heading-divider">/</span> {section ? section.title.toUpperCase() : 'ARTIGO PENDENTE'}
-          </span>
+          <span className="dialog-prompt" aria-hidden="true">&gt;</span>
+          <span id="chest-dialog-title" className="dialog-heading">{chestTitle(chestLabel)}</span>
           <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar diálogo">X</button>
         </div>
 
@@ -124,21 +213,22 @@ export default function DialogBox({
                 <div className="dialog-body">
                   {previousLabel && paraIdx === 0 && (
                     <div className="dialog-continued" data-testid="dialog-continued">
-                      <span aria-hidden="true">←</span>
+                      <span aria-hidden="true">&gt;</span>
                       <span>Continuação do <strong>{previousLabel}</strong>: siga a leitura de onde parou.</span>
                     </div>
                   )}
-                  <div className="dialog-kicker dialog-kicker-row">
-                    <span>BLOCO {paraIdx + 1} / {totalParas}</span>
-                    {partNumber && totalParts ? <span>PARTE {partNumber} DE {totalParts}</span> : null}
-                  </div>
-                  <ArticleBlock text={section.paragraphs[paraIdx]} />
+                  <ArticleBlock
+                    key={paraIdx}
+                    text={section.paragraphs[paraIdx]}
+                    blockIndex={paraIdx}
+                    skipRef={skipTypingRef}
+                  />
                 </div>
               )}
 
               {phase === 'choice' && (
                 <div className="dialog-body space-y-4">
-                  <p className="text-sm text-cyan-200 font-bold">O que você quer fazer?</p>
+                  <p className="dialog-question-title">O que você quer fazer?</p>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <button type="button" onClick={() => setPhase('questions')} className="dialog-button flex-1">TENHO DÚVIDAS</button>
                     <button type="button" onClick={onClose} className="dialog-button primary flex-1">JÁ ENTENDI</button>
@@ -174,11 +264,11 @@ export default function DialogBox({
                 <div className="dialog-body space-y-4">
                   <div className="question-summary">
                     <p className="dialog-kicker">PERGUNTA:</p>
-                    <p className="text-xs sm:text-sm italic text-cyan-200">{answer.q}</p>
+                    <p className="dialog-answer-question">{answer.q}</p>
                   </div>
                   <div className="answer-summary">
                     <p className="dialog-kicker">RESPOSTA:</p>
-                    <p className="text-xs sm:text-sm leading-relaxed text-cyan-50">{answer.a}</p>
+                    <p className="dialog-answer-text">{answer.a}</p>
                   </div>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => { setAnswer(null); setPhase('questions'); }} className="dialog-button flex-1">← OUTRA DÚVIDA</button>
@@ -187,6 +277,13 @@ export default function DialogBox({
                 </div>
               )}
             </div>
+
+            {phase === 'reading' && (
+              <div className="dialog-status" data-testid="dialog-status">
+                <span>BLOCO {paraIdx + 1} / {totalParas}</span>
+                {partNumber && totalParts ? <span>PARTE {partNumber} DE {totalParts}</span> : null}
+              </div>
+            )}
 
             {phase === 'reading' && (
               <div className="dialog-actions">

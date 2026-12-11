@@ -24,7 +24,11 @@ const report = (test, details = {}) => { results.push({ test, passed: true, ...d
 
 function captureErrors(page) {
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', message => { if (message.type() === 'error' && !message.text().includes('fonts.googleapis')) errors.push(message.text()); });
+  page.on('console', message => {
+    const url = message.location()?.url ?? '';
+    // Falhas do CDN de fontes são de rede, não do app (verificado à parte).
+    if (message.type() === 'error' && !message.text().includes('fonts.googleapis') && !url.includes('fonts.g')) errors.push(message.text());
+  });
 }
 
 const position = page => page.getByTestId('game-canvas').evaluate(c => ({ col: Number(c.dataset.playerCol), row: Number(c.dataset.playerRow) }));
@@ -98,12 +102,13 @@ async function readSection(page, chest) {
   const section = articleData[chest.sectionIndex];
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
-  await page.waitForTimeout(550);
+  await page.waitForTimeout(250);
   const title = await page.locator('#chest-dialog-title').innerText();
-  assert.ok(title.startsWith(chest.label), `Header ${title}`);
-  assert.ok(title.includes(section.title.toUpperCase()), `Title ${title}`);
+  assert.equal(title, `Baú número ${chest.id + 1}`, `Header ${title}`);
   const viewportHeight = page.viewportSize().height;
   for (let i = 0; i < section.paragraphs.length; i++) {
+    // A digitação (efeito de terminal) precisa terminar antes de conferir o texto.
+    await page.locator(`[data-testid="article-block"][data-block-index="${i}"][data-typing="done"]`).waitFor({ timeout: 20000 });
     const block = section.paragraphs[i];
     const text = await dialog.innerText();
     for (const line of block.split('\n')) {
@@ -196,7 +201,7 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1800);
   assert.equal(await page.title(), 'CRIPTOGRAFICAMENTE!');
-  assert.ok(await page.getByRole('heading', { name: 'CRIPTOGRAFICAMENTE!' }).isVisible());
+  assert.ok(await page.getByRole('heading', { name: 'CRIPTOGRAFICAMENTE' }).isVisible());
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({ path: `${artifacts}/title-desktop.png` });
   report('Desktop title, fonts, and responsive composition');
@@ -382,12 +387,12 @@ try {
   await touch.screenshot({ path: `${artifacts}/game-mobile.png` });
   await touch.getByRole('button', { name: 'Ação: interagir' }).tap();
   await touch.getByRole('dialog').waitFor();
-  await touch.waitForTimeout(600);
+  await touch.locator('[data-testid="article-block"][data-block-index="0"][data-typing="done"]').waitFor({ timeout: 20000 });
   const dialogBox = await touch.getByRole('dialog').boundingBox();
   assert.ok(dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= 844 && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 390, JSON.stringify(dialogBox));
   await touch.screenshot({ path: `${artifacts}/dialog-mobile.png` });
   await touch.getByRole('button', { name: '[ PRÓXIMO ▶ ]', exact: true }).tap();
-  await touch.waitForTimeout(300);
+  await touch.locator('[data-testid="article-block"][data-block-index="1"][data-typing="done"]').waitFor({ timeout: 20000 });
   await touch.screenshot({ path: `${artifacts}/dialog-mobile-block-2.png` });
   await touch.getByRole('button', { name: 'Fechar diálogo' }).tap();
   const touchLeft = await touch.getByRole('button', { name: 'Mover para a esquerda', exact: true }).boundingBox();

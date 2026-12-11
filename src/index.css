@@ -152,10 +152,10 @@ button:disabled { cursor: default; }
 .thought-bubble::after, .thought-bubble::before { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border-style: solid; }
 .thought-bubble::before { border-width: 14px 14px 0; border-color: rgba(6, 182, 212, .6) transparent transparent transparent; margin-top: 0; }
 .thought-bubble::after { border-width: 12px 12px 0; border-color: #0a0f1e transparent transparent transparent; margin-top: -2px; }
-.dialog-positioner { position: absolute; z-index: 40; inset: 0; display: flex; justify-content: center; align-items: flex-start; padding: 127px 20px 40px; pointer-events: none; }
-.chest-dialog { display: flex; flex-direction: column; max-height: 100%; outline: none; pointer-events: auto; width: 100%; max-width: 610px; font-family: 'Fira Code', monospace; background: rgba(9, 25, 31, .98); border: 1px solid #678e77; border-radius: 12px; box-shadow: 0 22px 80px #02090ee0, 0 0 50px rgba(100, 150, 110, .06); }
-.chest-dialog::before { border-top-color: #678e77; }
-.chest-dialog::after { border-top-color: #09191f; margin-top: -1px; }
+.dialog-positioner { position: absolute; z-index: 40; inset: 0; display: flex; justify-content: center; align-items: center; padding: 26px 20px; pointer-events: none; }
+.chest-dialog { position: relative; display: flex; flex-direction: column; max-height: 100%; outline: none; pointer-events: auto; width: 100%; max-width: 610px; font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace; background: #000000; border: 1px solid rgba(63, 230, 110, .38); border-radius: 4px; box-shadow: 0 24px 70px rgba(0, 0, 0, .85), 0 0 45px rgba(63, 230, 110, .07); }
+.chest-dialog::before { content: ''; position: absolute; inset: 0 0 auto; height: 90px; z-index: 4; pointer-events: none; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, rgba(63, 230, 110, .07), transparent); }
+.chest-dialog::after { content: ''; position: absolute; inset: 0; z-index: 5; pointer-events: none; border-radius: 4px; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px); opacity: .5; }
 .dialog-header { flex: none; min-height: 65px; display: flex; align-items: center; gap: 13px; padding: 16px 21px; border-bottom: 1px solid #2b443b; background: #102729; border-radius: 11px 11px 0 0; color: #a5c5a5; }
 .dialog-heading { flex: 1; font-weight: 500; font-size: 11px; line-height: 1.6; letter-spacing: .8px; overflow-wrap: anywhere; }
 .dialog-heading-divider { color: #4a6d56; padding: 0 5px; }
@@ -275,7 +275,7 @@ button:disabled { cursor: default; }
   .onscreen-controls { bottom: max(24px, env(safe-area-inset-bottom)); padding: 0 17px; }
   .direction-control { transform: scale(.83); transform-origin: bottom left; }
   .action-control { transform: scale(.9); transform-origin: bottom right; gap: 11px; }
-  .dialog-positioner { padding: 155px 17px 35px; }
+  .dialog-positioner { padding: 16px 12px; }
   .dialog-header { padding: 14px 16px; gap: 10px; min-height: 62px; }
   .dialog-heading { font-size: 9px; letter-spacing: .3px; }
   .dialog-header > svg { width: 20px; flex-shrink: 0; }
@@ -304,7 +304,7 @@ button:disabled { cursor: default; }
   .start-group { margin-top: 24px; }
   .start-button { min-height: 51px; }
   .title-footer { bottom: 23px; padding-top: 18px; }
-  .dialog-positioner { padding-top: 105px; }
+  .dialog-positioner { padding: 18px; }
 }
 
 @media (max-height: 620px) and (max-width: 600px) {
@@ -317,7 +317,7 @@ button:disabled { cursor: default; }
   .start-group { margin-top: 20px; }
   .start-button { min-height: 46px; }
   .title-footer { bottom: 23px; padding-top: 16px; }
-  .dialog-positioner { padding-top: 115px; }
+  .dialog-positioner { padding: 14px 12px; }
 }
 
 @media (max-height: 500px) and (min-width: 601px) {
@@ -329,7 +329,7 @@ button:disabled { cursor: default; }
   .start-group { margin-top: 20px; }
   .start-button { min-height: 44px; padding-top: 12px; padding-bottom: 12px; font-size: 9px; }
   .title-footer { bottom: 17px; padding-top: 12px; }
-  .dialog-positioner { padding-top: 92px; }
+  .dialog-positioner { padding: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -372,7 +372,7 @@ button:disabled { cursor: default; }
 
 /* Celular deitado: compacta o diálogo para sobrar espaço de leitura */
 @media (max-height: 500px) {
-  .dialog-positioner { padding: 78px 20px 26px; }
+  .dialog-positioner { padding: 12px 16px; }
   .dialog-header { min-height: 48px; padding: 7px 18px; }
   .dialog-body { padding: 12px 20px; }
   .dialog-kicker { margin-bottom: 8px; }
@@ -441,19 +441,168 @@ button:disabled { cursor: default; }
 /* Canvas does not intercept pointer events while a modal dialog is open */
 .rpg-canvas[data-modal-open="true"] { pointer-events: none; }
 
-/* Legibilidade dos textos dos diálogos, sem alterar caixas ou controles. */
-.chest-dialog .dialog-heading,
-.chest-dialog .dialog-kicker,
+/* ── Baú: janela de terminal minimalista — fundo preto, letras verdes ── */
+.chest-dialog .dialog-header {
+  min-height: 52px;
+  gap: 11px;
+  padding: 13px 18px;
+  background: #010704;
+  border-bottom: 1px solid rgba(63, 230, 110, .3);
+  border-radius: 3px 3px 0 0;
+}
+.chest-dialog .dialog-prompt { flex: none; color: #2fa85c; font-size: 13px; line-height: 1; }
+.chest-dialog .dialog-heading {
+  color: #5cff90;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  text-shadow: 0 0 10px rgba(70, 255, 130, .55);
+}
+.chest-dialog .dialog-close {
+  border-color: rgba(63, 230, 110, .35);
+  color: #4fd97c;
+  background: transparent;
+}
+.chest-dialog .dialog-close:hover {
+  border-color: #63ff95;
+  color: #b9ffcf;
+  background: rgba(63, 230, 110, .12);
+}
+
+.chest-dialog .dialog-paragraph {
+  min-height: 60px;
+  font-size: 15.7px;
+  line-height: 1.8;
+  color: #4ef07f;
+}
+.chest-dialog .dialog-line { color: #4ef07f; }
+.chest-dialog .dialog-subheading {
+  margin: 0 0 .9em;
+  font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .6px;
+  color: #8dffa8;
+}
 .chest-dialog .dialog-line,
 .chest-dialog .dialog-subheading,
-.chest-dialog .dialog-continued > span:not([aria-hidden]),
-.chest-dialog .dialog-body > p,
-.chest-dialog .question-summary p,
-.chest-dialog .answer-summary p,
-.chest-dialog .missing-content > code,
-.chest-dialog .dialog-escape,
-.chest-dialog .dialog-next-text,
-.chest-dialog .dialog-next-part,
+.chest-dialog .dialog-paragraph {
+  text-shadow: 0 0 6px rgba(70, 255, 130, .28);
+}
+
+/* Cursor de terminal: pisca enquanto o texto é escrito. */
+.term-cursor {
+  display: inline-block;
+  width: .52em;
+  height: 1.02em;
+  margin-left: .16em;
+  vertical-align: -0.15em;
+  background: #63ff95;
+  box-shadow: 0 0 8px rgba(90, 255, 150, .6);
+  animation: term-blink 1.05s steps(1, end) infinite;
+}
+@keyframes term-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@keyframes terminalOpen {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-terminal-open { animation: terminalOpen .22s ease-out both; }
+
+.chest-dialog .dialog-kicker { color: #3f9e5f; letter-spacing: 1.2px; }
+.chest-dialog .dialog-continued {
+  color: #59d97f;
+  border-left: 2px solid rgba(63, 230, 110, .5);
+  background: rgba(63, 230, 110, .07);
+}
+.chest-dialog .dialog-continued strong { color: #b9ffcf; }
+
+/* Linha de status do terminal: bloco e parte em leitura. */
+.dialog-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 25px 2px;
+  font-size: 9px;
+  letter-spacing: 1.2px;
+  color: #2fa85c;
+}
+.dialog-status > span + span::before { content: '·'; margin-right: 8px; color: #1e6e3f; }
+
+.chest-dialog .dialog-actions {
+  background: #010704;
+  border-top: 1px solid rgba(63, 230, 110, .22);
+}
+.chest-dialog .dialog-escape { color: #3f9e5f; }
+.chest-dialog .dialog-escape > kbd { border-color: rgba(63, 230, 110, .3); color: #59d97f; }
+.chest-dialog .dialog-button {
+  border-color: rgba(63, 230, 110, .4);
+  color: #63e68e;
+  background: #04120a;
+}
+.chest-dialog .dialog-button:hover {
+  border-color: #63ff95;
+  color: #c5ffd8;
+  background: rgba(63, 230, 110, .13);
+}
+.chest-dialog .dialog-button.primary {
+  border-color: #52e382;
+  color: #b9ffcf;
+  background: rgba(63, 230, 110, .17);
+  font-weight: 600;
+}
+.chest-dialog .dialog-button.primary:hover { background: rgba(63, 230, 110, .27); }
+
+.chest-dialog .dialog-question-title { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #8dffa8; }
+.chest-dialog .question-button {
+  color: #7ce8a0;
+  background: #04120a;
+  border-color: rgba(63, 230, 110, .3);
+}
+.chest-dialog .question-button:hover { border-color: #63ff95; background: rgba(63, 230, 110, .1); }
+.chest-dialog .question-form-wrapper { border-top-color: rgba(63, 230, 110, .25); }
+.chest-dialog .question-input {
+  color: #b9ffcf;
+  background: #020a05;
+  border-color: rgba(63, 230, 110, .32);
+}
+.chest-dialog .question-input::placeholder { color: #2fa85c; }
+.chest-dialog .dialog-back { color: #4fd97c; }
+.chest-dialog .dialog-back:hover { color: #b9ffcf; }
+.chest-dialog .question-summary {
+  border-left-color: rgba(63, 230, 110, .55);
+  background: rgba(63, 230, 110, .07);
+}
+.chest-dialog .answer-summary {
+  border-color: rgba(63, 230, 110, .28);
+  background: #020a05;
+}
+.chest-dialog .dialog-answer-question { margin: 0; font-size: 13px; font-style: italic; line-height: 1.7; color: #7ce8a0; }
+.chest-dialog .dialog-answer-text { margin: 0; font-size: 13px; line-height: 1.8; color: #b9ffcf; }
+
+.chest-dialog .dialog-next {
+  background: #010704;
+  border-top: 1px solid rgba(63, 230, 110, .22);
+  border-radius: 0 0 3px 3px;
+  color: #63e68e;
+}
+.chest-dialog .dialog-next strong { color: #b9ffcf; }
+.chest-dialog .dialog-next em { color: #3f9e5f; }
+.chest-dialog .dialog-next-arrow {
+  color: #63ff95;
+  border-color: rgba(63, 230, 110, .45);
+  background: rgba(63, 230, 110, .1);
+}
+.chest-dialog .dialog-next-part { color: #3f9e5f; }
+.chest-dialog .missing-content { color: #7ce8a0; border-radius: 0 0 3px 3px; }
+.chest-dialog .missing-content > code { color: #b9ffcf; }
+
+/* Scroll verde do terminal. */
+.chest-dialog .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(63, 230, 110, .35); }
+.chest-dialog .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(63, 230, 110, .6); }
+
+/* Legibilidade dos textos do terminal DNS, sem alterar caixas ou controles. */
 .terminal-dialog .dialog-heading,
 .terminal-dialog .terminal-label,
 .terminal-dialog .terminal-text,
@@ -468,16 +617,6 @@ button:disabled { cursor: default; }
   text-shadow: 0 1px 1px rgba(0, 9, 12, .75), 0 0 5px rgba(167, 221, 188, .18);
 }
 
-.chest-dialog .dialog-heading { color: #c5ddc0; }
-.chest-dialog .dialog-heading-divider { color: #8aaf96; }
-.chest-dialog .dialog-kicker { color: #abcbb2; }
-.chest-dialog .dialog-line { color: #edf4e9; }
-.chest-dialog .dialog-subheading { color: #c6e3c6; }
-.chest-dialog .dialog-continued > span:not([aria-hidden]) { color: #bdd9c1; }
-.chest-dialog .dialog-escape { color: #9abca5; }
-.chest-dialog .dialog-next-text { color: #c4dfc8; }
-.chest-dialog .dialog-next-text em { color: #a4cbb3; }
-.chest-dialog .dialog-next-part { color: #9bc0a8; }
 .terminal-dialog .dialog-heading { color: #d8edc9; }
 .terminal-dialog .terminal-label { color: #9cc3a4; }
 .terminal-dialog .terminal-label.player { color: #bed9a5; }
@@ -493,19 +632,11 @@ button:disabled { cursor: default; }
 .terminal-dialog .terminal-hint { color: #a6c8ac; }
 .terminal-dialog .terminal-error { color: #e4a49b; }
 
-/* Texto dos artigos dos baús: aumento moderado, sem alterar o diálogo. */
-.chest-dialog .dialog-paragraph {
-  font-size: 15.7px;
-  line-height: 1.8;
-}
-.chest-dialog .dialog-subheading {
-  font-size: 11px;
-  color: #d3ebd1;
-  text-shadow: 0 1px 1px rgba(0, 9, 12, .8), 0 0 5px rgba(167, 221, 188, .22);
-}
 @media (max-width: 600px) {
   .chest-dialog .dialog-paragraph { font-size: 13.5px; }
-  .chest-dialog .dialog-subheading { font-size: 9px; }
+  .chest-dialog .dialog-subheading { font-size: 10px; }
+  .chest-dialog .dialog-heading { font-size: 11px; letter-spacing: .8px; }
+  .dialog-status { font-size: 8px; letter-spacing: .8px; padding: 6px 18px 2px; }
 }
 @media (max-height: 500px) {
   .chest-dialog .dialog-paragraph { font-size: 14.6px; line-height: 1.65; }
