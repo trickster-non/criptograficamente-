@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { articleData } from '../data/article';
+import TypedBlock from './TypedBlock';
 import { ArrowIcon } from './Icons';
 import type { GuideTarget } from '../utils/guide';
 
@@ -22,83 +23,6 @@ type DialogPhase = 'reading' | 'choice' | 'questions' | 'answer';
 function chestTitle(label: string): string {
   const match = /^baú\s*(\d+)$/i.exec(label.trim());
   return match ? `Baú número ${match[1]}` : label;
-}
-
-// Cada linha do bloco é um parágrafo; linhas iniciadas por "# " são subtítulos.
-// O texto é digitado caractere a caractere, como num terminal. O bloco nasce
-// digitando (estado inicial), então o atributo data-typing nunca mente: "done"
-// só aparece quando o texto inteiro já está na tela.
-function ArticleBlock({
-  text, blockIndex, skipRef,
-}: {
-  text: string;
-  blockIndex: number;
-  skipRef: React.MutableRefObject<() => void>;
-}) {
-  // A digitação acontece sempre — mesmo com "reduzir movimento" do sistema,
-  // que só desativa as animações via CSS.
-  const [typed, setTyped] = useState(0);
-  const [typing, setTyping] = useState(true);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const total = text.length;
-    // Ritmo calmo de máquina de escrever: blocos curtos num pulso natural;
-    // os longos nunca passam de ~6s, sem pausas entre frases.
-    const charsPerSecond = Math.max(75, total / 6);
-    const startedAt = performance.now();
-    let raf = requestAnimationFrame(function tick(now) {
-      const chars = Math.min(total, Math.floor(((now - startedAt) / 1000) * charsPerSecond));
-      setTyped(chars);
-      if (chars < total) raf = requestAnimationFrame(tick);
-      else setTyping(false);
-    });
-    const skip = () => { cancelAnimationFrame(raf); setTyped(total); setTyping(false); };
-    skipRef.current = skip;
-    return () => { cancelAnimationFrame(raf); skipRef.current = () => {}; };
-  }, [text, skipRef]);
-
-  // Acompanha a linha enquanto ela é digitada.
-  useEffect(() => {
-    if (!typing) return;
-    const scroll = containerRef.current?.closest('.dialog-scroll') as HTMLElement | null;
-    if (scroll) scroll.scrollTop = scroll.scrollHeight;
-  });
-
-  let offset = 0;
-  const lines = text.split('\n').map(line => {
-    const start = offset;
-    offset += line.length + 1;
-    return { line, start };
-  });
-
-  return (
-    <div
-      ref={containerRef}
-      className="dialog-paragraph"
-      data-testid="article-block"
-      data-block-index={blockIndex}
-      data-typing={typing ? 'running' : 'done'}
-    >
-      {lines.map(({ line, start }, i) => {
-        const isSubheading = line.startsWith('# ');
-        const content = isSubheading ? line.slice(2) : line;
-        const contentStart = start + (isSubheading ? 2 : 0);
-        const visible = Math.max(0, Math.min(content.length, typed - contentStart));
-        // Cursor piscando na linha que está sendo digitada (ou no fim, pronto).
-        const active = typing ? typed >= start && typed < start + line.length + 1 : i === lines.length - 1;
-        const body = (
-          <>
-            {content.slice(0, visible)}
-            {active && <span className="term-cursor" aria-hidden="true" />}
-          </>
-        );
-        return isSubheading
-          ? <h3 key={i} className="dialog-subheading">{body}</h3>
-          : <p key={i} className="dialog-line">{body}</p>;
-      })}
-    </div>
-  );
 }
 
 export default function DialogBox({
@@ -219,7 +143,7 @@ export default function DialogBox({
                       <span>Continuação do <strong>{previousLabel}</strong>: siga a leitura de onde parou.</span>
                     </div>
                   )}
-                  <ArticleBlock
+                  <TypedBlock
                     key={paraIdx}
                     text={section.paragraphs[paraIdx]}
                     blockIndex={paraIdx}

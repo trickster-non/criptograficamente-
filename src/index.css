@@ -387,58 +387,30 @@ button:disabled { cursor: default; }
 }
 
 /* ── Terminal DNS ─────────────────────────────────────────── */
-.terminal-positioner { align-items: flex-start; padding-top: 90px; }
-.terminal-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 115px); outline: none; pointer-events: auto; }
-.terminal-dialog .dialog-header { background: #0b2219; border-radius: 11px 11px 0 0; border-color: #3a6a52; }
-.terminal-dialog .dialog-heading { color: #c3dfb0; }
-.terminal-icon { font-size: 20px; }
+/* ── Terminal DNS: mesma janela minimalista do diálogo dos baús ── */
 .terminal-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0; }
-.terminal-bubble { padding: 14px 22px 14px; border-bottom: 1px solid #192e28; }
+.terminal-bubble { padding: 14px 22px 18px; border-bottom: 1px solid rgba(63, 230, 110, .16); }
 .terminal-bubble:last-child { border-bottom: 0; }
-.terminal-label { display: block; font-size: 8px; letter-spacing: 1.5px; font-weight: 600; color: #5f8a6d; margin-bottom: 7px; }
-.terminal-label.player { color: #9abf7b; }
-.terminal-text { font-size: 13px; line-height: 1.8; color: #cfe3c8; margin: 0 0 .6em; }
-.terminal-text:last-child { margin-bottom: 0; }
-.terminal-text strong { color: #d9efbe; font-weight: 600; }
-.terminal-text em { font-style: normal; color: #bfe8a0; }
-.terminal-player-text { color: #96bf78; font-style: italic; }
-.terminal-block {}
-.terminal-heading { font-family: var(--pixel-font); font-size: 9px; color: #b7e4a1; margin: 0 0 11px; letter-spacing: .3px; }
-.terminal-list { margin: 0 0 10px; padding-left: 20px; font-size: 12px; line-height: 1.9; color: #c5deb9; }
-.terminal-list li { margin-bottom: 3px; }
-.terminal-list strong { color: #d9efbe; }
-.terminal-code { display: block; margin: 6px 0; padding: 7px 13px; font-family: 'Fira Code', monospace; font-size: 13px; color: #9edfa8; background: #061910; border: 1px solid #2c5a3a; border-radius: 2px; }
-.terminal-dns-pair { display: grid; grid-template-columns: auto 1fr; gap: 5px 13px; align-items: center; margin: 7px 0 10px; font-size: 12px; color: #b6d4aa; }
-.terminal-dns-pair code { font-family: 'Fira Code', monospace; color: #9edfa8; background: #061910; border: 1px solid #2c5a3a; padding: 3px 9px; }
-.terminal-note { font-size: 11px; color: #7eaa88; margin: 10px 0 0; line-height: 1.7; }
-.terminal-options { margin: 0 0 5px; padding-left: 0; list-style: none; font-size: 13px; line-height: 1.9; color: #c5deb9; }
-.terminal-hint { font-size: 10px; color: #6a9474; margin: 0; }
-.terminal-form-inline { display: flex; gap: 10px; align-items: center; padding: 12px 22px; border-top: 1px solid #192e28; justify-content: flex-end; }
-.terminal-player-form { display: flex; flex-direction: column; gap: 8px; padding: 12px 22px; border-top: 1px solid #192e28; }
+.terminal-dialog .terminal-bubble .dialog-paragraph { min-height: 0; }
+.terminal-label { display: block; font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace; font-size: 8px; letter-spacing: 1.5px; font-weight: 600; color: #2fa85c; margin-bottom: 9px; }
+.terminal-label.player { color: #63e68e; }
+.terminal-player-text { margin: 0; font-size: 13px; line-height: 1.8; color: #4ef07f; font-style: italic; }
+.terminal-form-inline { display: flex; gap: 10px; align-items: center; padding: 13px 22px; border-top: 1px solid rgba(63, 230, 110, .16); justify-content: flex-end; }
+.terminal-player-form { display: flex; flex-direction: column; gap: 8px; padding: 13px 22px; border-top: 1px solid rgba(63, 230, 110, .16); }
 .terminal-input-row { display: flex; gap: 9px; }
-.terminal-input { flex: 1; min-width: 0; padding: 10px 12px; font-family: 'Fira Code', monospace; font-size: 12px; color: #cfe3c8; background: #061910; border: 1px solid #2c5a3a; }
-.terminal-input::placeholder { color: #3f6b4d; }
-.terminal-input:focus { outline: 1px solid #5a9e6f; }
-.terminal-input-error { border-color: #7a3a3a; }
-.terminal-error { font-size: 10px; color: #c0756c; margin: 0; }
+.terminal-input { flex: 1; min-width: 0; padding: 10px 12px; font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace; font-size: 12px; color: #b9ffcf; background: #020a05; border: 1px solid rgba(63, 230, 110, .32); }
+.terminal-input::placeholder { color: #2fa85c; }
+.terminal-input:focus { outline: 1px solid #52e382; }
+.terminal-input-error { border-color: #b3564c; }
+.terminal-error { font-size: 10px; color: #e4a49b; margin: 0; }
+.terminal-hint { font-size: 10px; color: #6a9474; margin: 0; }
 .terminal-hint-hud { background: rgba(7, 30, 20, .94); border-color: rgba(90, 180, 110, .4); }
 
 @media (max-width: 600px) {
-  .terminal-dialog { max-height: calc(100dvh - 155px); }
-  .terminal-positioner { padding-top: 115px; }
-  .terminal-bubble { padding: 11px 16px; }
-  .terminal-text { font-size: 12px; }
-  .terminal-code { font-size: 11px; }
-  .terminal-list { font-size: 11px; }
-  .terminal-dns-pair { font-size: 11px; }
+  .terminal-bubble { padding: 11px 16px 15px; }
   .terminal-form-inline { padding: 10px 16px; }
   .terminal-player-form { padding: 10px 16px; }
   .terminal-input { font-size: 11px; padding: 9px 10px; }
-}
-
-@media (max-height: 500px) {
-  .terminal-dialog { max-height: calc(100dvh - 95px); }
-  .terminal-positioner { padding-top: 78px; }
 }
 /* Canvas does not intercept pointer events while a modal dialog is open */
 .rpg-canvas[data-modal-open="true"] { pointer-events: none; }
@@ -490,6 +462,30 @@ button:disabled { cursor: default; }
 .chest-dialog .dialog-subheading,
 .chest-dialog .dialog-paragraph {
   text-shadow: 0 0 6px rgba(70, 255, 130, .28);
+}
+
+/* Trechos destacados no texto digitado (negrito, ênfase, código). */
+.chest-dialog .seg-strong { color: #b9ffcf; font-weight: 600; }
+.chest-dialog .seg-em { font-style: normal; color: #8dffa8; }
+.chest-dialog .seg-code {
+  padding: 1px 6px;
+  color: #63ff95;
+  background: rgba(63, 230, 110, .1);
+  border: 1px solid rgba(63, 230, 110, .3);
+  border-radius: 2px;
+}
+.chest-dialog .dialog-code {
+  display: block;
+  margin: 8px 0;
+  padding: 8px 13px;
+  font-family: 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: #63ff95;
+  background: #020a05;
+  border: 1px solid rgba(63, 230, 110, .35);
+  border-radius: 2px;
+  overflow-wrap: anywhere;
 }
 
 /* Cursor de terminal: pisca enquanto o texto é escrito. */
@@ -604,35 +600,13 @@ button:disabled { cursor: default; }
 .chest-dialog .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(63, 230, 110, .35); }
 .chest-dialog .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(63, 230, 110, .6); }
 
-/* Legibilidade dos textos do terminal DNS, sem alterar caixas ou controles. */
-.terminal-dialog .dialog-heading,
-.terminal-dialog .terminal-label,
-.terminal-dialog .terminal-text,
-.terminal-dialog .terminal-heading,
-.terminal-dialog .terminal-list,
-.terminal-dialog .terminal-code,
-.terminal-dialog .terminal-dns-pair,
-.terminal-dialog .terminal-options,
-.terminal-dialog .terminal-note,
-.terminal-dialog .terminal-hint,
-.terminal-dialog .terminal-error {
-  text-shadow: 0 1px 1px rgba(0, 9, 12, .75), 0 0 5px rgba(167, 221, 188, .18);
+/* Legibilidade: brilho sutil do texto verde do terminal. */
+.chest-dialog .seg-strong,
+.chest-dialog .seg-em,
+.chest-dialog .seg-code,
+.chest-dialog .dialog-code {
+  text-shadow: 0 0 6px rgba(70, 255, 130, .28);
 }
-
-.terminal-dialog .dialog-heading { color: #d8edc9; }
-.terminal-dialog .terminal-label { color: #9cc3a4; }
-.terminal-dialog .terminal-label.player { color: #bed9a5; }
-.terminal-dialog .terminal-text { color: #e1f0da; }
-.terminal-dialog .terminal-player-text { color: #b8d69f; }
-.terminal-dialog .terminal-heading { color: #d2edbd; }
-.terminal-dialog .terminal-list,
-.terminal-dialog .terminal-options { color: #dcebd5; }
-.terminal-dialog .terminal-code,
-.terminal-dialog .terminal-dns-pair code { color: #bdebc3; }
-.terminal-dialog .terminal-dns-pair { color: #d1e7c9; }
-.terminal-dialog .terminal-note { color: #accdb3; }
-.terminal-dialog .terminal-hint { color: #a6c8ac; }
-.terminal-dialog .terminal-error { color: #e4a49b; }
 
 @media (max-width: 600px) {
   .chest-dialog .dialog-paragraph { font-size: 13.5px; }
