@@ -249,11 +249,13 @@ export interface PlayerMotion {
 }
 
 // All sprite coordinates are local. Its world position is applied only by the caller.
-// Stylish agent in a charcoal suit and burgundy tie, sunglasses and medium
-// light-brown hair with spring follow-through. Every view shows a real gait:
-// legs stride in profile, alternate foot-lifts face forward and to the back,
-// and the arms pump against the legs, trailing half a beat behind. Shading is
-// 16-bit style: upper-left key light, occlusion under overlaps, no flat fills.
+// Stylish spy in a charcoal suit and burgundy tie, sunglasses and a short
+// gentleman's cut in golden blonde — neat tapered sides, side part with a
+// slicked sweep on top. The hair keeps its spring follow-through, scaled down
+// to what short hair actually does. Every view shows a real gait: legs stride
+// in profile, alternate foot-lifts face forward and to the back, and the arms
+// pump against the legs, trailing half a beat behind. Shading is 16-bit style:
+// upper-left key light, occlusion under overlaps, no flat fills.
 export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number, time: number, motion: PlayerMotion) {
   const side = dir === 'left' || dir === 'right';
   const back = dir === 'up';
@@ -271,17 +273,18 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
 
   const leanX = Math.round(motion.lean);
   const turnX = Math.round(motion.turn * 1.5);
-  const hairTop = Math.round(motion.hair * 0.25);
-  const hairMid = Math.round(motion.hair * 0.6);
-  const hairTip = Math.round(motion.hair);
-  const hairWhip = Math.round(motion.hair * 1.3);
+  // Short hair still follows through, just with less travel than long hair.
+  const hairTop = Math.round(motion.hair * 0.15);
+  const hairMid = Math.round(motion.hair * 0.35);
+  const hairTip = Math.round(motion.hair * 0.55);
+  const hairWhip = Math.round(motion.hair * 0.7);
 
-  // Palette: light chestnut hair, charcoal suit, white shirt, burgundy tie,
+  // Palette: golden blonde hair, charcoal suit, white shirt, burgundy tie,
   // dark leather shoes and slim black sunglasses.
-  const HAIR = '#8a5c34';
-  const HAIR_DEEP = '#5e3c22';
-  const HAIR_MID = '#a9754a';
-  const HAIR_SHEEN = '#c99a6a';
+  const HAIR = '#c19a55';
+  const HAIR_DEEP = '#8a6530';
+  const HAIR_MID = '#d9b872';
+  const HAIR_SHEEN = '#f0daa0';
   const SUIT = '#2f3038';
   const SUIT_LIGHT = '#43444e';
   const SUIT_SHAD = '#20212a';
@@ -350,14 +353,6 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, PACK_SHAD, -12, -5, 5, 1);
     rect(ctx, BUCKLE, -11, -5, 1, 1);
     rect(ctx, PACK_LIGHT, -10, -2, 1, 2);
-  }
-
-  // Front nape: a dark underlayer sits behind the swaying strands so the
-  // motion never opens a hole down to the background.
-  if (!side && !back) {
-    rect(ctx, HAIR_DEEP, -9, -21, 18, 4);
-    rect(ctx, HAIR, -5 + hairTip, -21, 10, 4);
-    rect(ctx, HAIR_MID, -2 + hairWhip, -20, 3, 2);
   }
 
   // Charcoal suit jacket: minimal lapels, white shirt V and a burgundy tie.
@@ -469,28 +464,27 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
   rect(ctx, SUIT_DEEP, -5, -11, 10, 1);
 
   if (back) {
-    // Medium hair: rounded crown, full mass to the nape, tapered swaying tips
-    // over a dark underlayer.
+    // Short gentleman's cut from behind: rounded crown, close-cut back and a
+    // neat tapered nape edge over a dark underlayer.
     rect(ctx, HAIR_DEEP, -5 + hairTop, -35, 10, 1);
     rect(ctx, HAIR, -6 + hairTop, -34, 12, 2);
     rect(ctx, HAIR, -8 + hairTop, -32, 16, 4);
     rect(ctx, HAIR_SHEEN, -3 + hairTop, -34, 5, 1);
     rect(ctx, HAIR_SHEEN, -5 + hairTop, -33, 2, 1);
-    rect(ctx, HAIR_DEEP, -9, -21, 18, 3);
-    rect(ctx, HAIR, -9 + hairMid, -28, 18, 6);
-    rect(ctx, HAIR_MID, -5 + hairMid, -27, 1, 4);
-    rect(ctx, HAIR_MID, 3 + hairMid, -26, 1, 4);
+    rect(ctx, HAIR_MID, -1 + hairTop, -32, 4, 1);
+    rect(ctx, HAIR_DEEP, -8, -21, 16, 3);
+    rect(ctx, HAIR, -9 + hairMid, -28, 18, 5);
+    rect(ctx, HAIR_MID, -5 + hairMid, -27, 1, 3);
+    rect(ctx, HAIR_MID, 3 + hairMid, -27, 1, 2);
     rect(ctx, HAIR_SHEEN, -2 + hairMid, -26, 1, 4);
-    rect(ctx, HAIR_DEEP, -9 + hairMid, -28, 1, 6);
-    rect(ctx, HAIR_DEEP, 8 + hairMid, -28, 1, 6);
-    rect(ctx, HAIR, -8 + hairTip, -23, 16, 5);
-    rect(ctx, HAIR, -6 + hairTip, -21, 5, 4);
-    rect(ctx, HAIR, -1 + hairWhip, -21, 5, 4);
-    rect(ctx, HAIR, 3 + hairTip, -21, 5, 3);
-    rect(ctx, HAIR_DEEP, -1 + hairTip, -21, 1, 3);
-    rect(ctx, HAIR_DEEP, 3 + hairWhip, -21, 1, 3);
-    rect(ctx, HAIR_MID, -4 + hairTip, -20, 1, 2);
-    rect(ctx, HAIR_MID, 1 + hairWhip, -20, 1, 2);
+    rect(ctx, HAIR_DEEP, -9 + hairMid, -28, 1, 5);
+    rect(ctx, HAIR_DEEP, 8 + hairMid, -28, 1, 5);
+    rect(ctx, HAIR, -8 + hairTip, -23, 16, 2);
+    rect(ctx, HAIR, -6 + hairTip, -21, 5, 2);
+    rect(ctx, HAIR, -1 + hairWhip, -21, 5, 2);
+    rect(ctx, HAIR, 3 + hairTip, -21, 5, 2);
+    rect(ctx, HAIR_DEEP, -1 + hairTip, -21, 1, 2);
+    rect(ctx, HAIR_DEEP, 3 + hairWhip, -21, 1, 2);
   }
 
   if (!side && !back) {
@@ -501,9 +495,9 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, SKIN, -6, -27, 12, 8);
     rect(ctx, SKIN, -5, -19, 10, 2);
     rect(ctx, SKIN, -3, -17, 6, 1);
-    rect(ctx, SKIN_LIGHT, -4, -26, 6, 3);
+    rect(ctx, SKIN_LIGHT, -3, -26, 3, 2);
     rect(ctx, SKIN_LIGHT, -1, -19, 2, 2);
-    rect(ctx, SKIN_AO, -6, -26, 12, 1);
+    rect(ctx, SKIN_AO, -6, -27, 12, 1);
     rect(ctx, SKIN_SHAD, -7, -21, 1, 4);
     rect(ctx, SKIN_SHAD, 5, -21, 1, 4);
     rect(ctx, SKIN_AO, -5, -19, 1, 2);
@@ -518,31 +512,25 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, GLASS_GLINT, 3, -24, 2, 1);
     rect(ctx, GLASS, -8, -23, 2, 1);
     rect(ctx, GLASS, 6, -23, 2, 1);
-    // Rounded crown in three steps, thin curved sheen streaks.
+    // Short gentleman's cut: rounded crown, slicked sweep, side part at x = 2.
     rect(ctx, HAIR_DEEP, -5 + hairTop, -35, 10, 1);
     rect(ctx, HAIR, -6 + hairTop, -34, 12, 2);
     rect(ctx, HAIR, -8 + hairTop, -32, 16, 4);
     rect(ctx, HAIR_SHEEN, -3 + hairTop, -34, 5, 1);
     rect(ctx, HAIR_SHEEN, -5 + hairTop, -33, 2, 1);
-    rect(ctx, HAIR_SHEEN, -1 + hairTop, -32, 3, 1);
-    rect(ctx, HAIR_MID, 3 + hairTop, -33, 3, 2);
-    rect(ctx, HAIR_MID, -7 + hairTop, -31, 1, 3);
-    // Fringe with a side part at x = 2; the left sweep dips one pixel lower.
-    rect(ctx, HAIR, -8 + hairTop, -28, 16, 2);
-    rect(ctx, HAIR, -8 + hairTop, -26, 10, 1);
-    rect(ctx, HAIR_DEEP, 4 + hairTop, -27, 4, 1);
-    rect(ctx, HAIR_MID, -6 + hairTop, -27, 4, 1);
-    // Short sides over the ears and sideburns down the jaw — medium length.
-    rect(ctx, HAIR_DEEP, -8, -23, 2, 6);
-    rect(ctx, HAIR_DEEP, 6, -23, 2, 6);
-    rect(ctx, HAIR, -9 + hairMid, -28, 3, 9);
-    rect(ctx, HAIR_MID, -8 + hairMid, -27, 1, 3);
-    rect(ctx, HAIR, -8 + hairTip, -23, 2, 6);
-    rect(ctx, HAIR, 6 + hairMid, -28, 3, 9);
-    rect(ctx, HAIR_MID, 7 + hairMid, -26, 1, 3);
-    rect(ctx, HAIR, 6 + hairTip, -23, 2, 6);
-    rect(ctx, HAIR_DEEP, -8 + hairTip, -19, 2, 1);
-    rect(ctx, HAIR_DEEP, 6 + hairTip, -19, 2, 1);
+    rect(ctx, HAIR_MID, -6 + hairTop, -33, 5, 1);
+    rect(ctx, HAIR_DEEP, 2 + hairTop, -33, 1, 2);
+    rect(ctx, HAIR_MID, 3 + hairTop, -32, 3, 1);
+    // Hairline: the sweep drops lower left of the part, flat above the right.
+    rect(ctx, HAIR, -8 + hairTop, -29, 16, 2);
+    rect(ctx, HAIR, -8 + hairTop, -27, 10, 1);
+    rect(ctx, HAIR_MID, -6 + hairTop, -28, 4, 1);
+    // Short sides tapering right above the ear, with neat sideburns.
+    rect(ctx, HAIR, -8 + hairMid, -27, 3, 3);
+    rect(ctx, HAIR, 5 + hairMid, -27, 3, 3);
+    rect(ctx, HAIR_MID, -7 + hairMid, -27, 1, 2);
+    rect(ctx, HAIR_DEEP, -8 + hairTip, -25, 2, 1);
+    rect(ctx, HAIR_DEEP, 6 + hairTip, -25, 2, 1);
   }
 
   if (side) {
@@ -553,8 +541,8 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, SKIN, -3, -27, 9, 8);
     rect(ctx, SKIN, -2, -19, 8, 2);
     rect(ctx, SKIN, 1, -17, 5, 1);
-    rect(ctx, SKIN_LIGHT, 0, -26, 5, 3);
-    rect(ctx, SKIN_AO, -3, -26, 9, 1);
+    rect(ctx, SKIN_LIGHT, 1, -26, 3, 2);
+    rect(ctx, SKIN_AO, -3, -27, 9, 1);
     rect(ctx, SKIN_SHAD, -4, -22, 2, 4);
     rect(ctx, SKIN_AO, 3, -19, 3, 1);
     rect(ctx, SKIN, 6, -22, 2, 1);
@@ -565,32 +553,34 @@ export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number
     rect(ctx, GLASS, 1, -24, 5, 3);
     rect(ctx, GLASS_GLINT, 2, -24, 1, 1);
     rect(ctx, GLASS, -3, -23, 4, 1);
-    // Rounded crown shifted forward, thin sheen following the curve.
+    // Short gentleman's cut in profile: slicked top sweep, close sides and a
+    // clean taper down to the nape point.
     rect(ctx, HAIR_DEEP, -3 + hairTop, -35, 9, 1);
     rect(ctx, HAIR, -5 + hairTop, -34, 13, 2);
-    rect(ctx, HAIR, -8 + hairTop, -32, 15, 5);
+    rect(ctx, HAIR, -8 + hairTop, -32, 15, 3);
+    rect(ctx, HAIR, -9 + hairMid, -30, 17, 3);
     rect(ctx, HAIR_SHEEN, -1 + hairTop, -34, 4, 1);
     rect(ctx, HAIR_SHEEN, -3 + hairTop, -33, 2, 1);
-    rect(ctx, HAIR_MID, 3 + hairTop, -33, 3, 2);
-    rect(ctx, HAIR_MID, -6 + hairTop, -31, 1, 3);
-    // Fringe sweeps toward the face; the sideburn stays beside the ear.
-    rect(ctx, HAIR, -2 + hairTop, -28, 9, 2);
-    rect(ctx, HAIR, -4 + hairTop, -27, 5, 1);
-    rect(ctx, HAIR_DEEP, 3 + hairTop, -27, 4, 1);
-    rect(ctx, HAIR_DEEP, -1, -24, 3, 5);
-    rect(ctx, HAIR, -1 + hairMid, -28, 3, 5);
-    rect(ctx, HAIR_DEEP, 1 + hairMid, -27, 1, 3);
-    // Mass over the back of the head tapering into the nape, over a dark
-    // underlayer so the follow-through never reveals the background.
-    rect(ctx, HAIR_DEEP, -10, -20, 8, 3);
-    rect(ctx, HAIR, -10 + hairMid, -28, 8, 7);
-    rect(ctx, HAIR_MID, -8 + hairMid, -26, 1, 4);
-    rect(ctx, HAIR_SHEEN, -7 + hairMid, -25, 1, 2);
-    rect(ctx, HAIR, -9 + hairTip, -22, 6, 4);
-    rect(ctx, HAIR, -8 + hairWhip, -19, 4, 3);
-    rect(ctx, HAIR_DEEP, -10 + hairTip, -22, 1, 4);
-    rect(ctx, HAIR_DEEP, -5 + hairWhip, -19, 1, 3);
-    rect(ctx, HAIR_MID, -7 + hairTip, -20, 1, 2);
+    rect(ctx, HAIR_MID, -2 + hairTop, -33, 5, 1);
+    rect(ctx, HAIR_DEEP, 3 + hairTop, -32, 1, 2);
+    // Slicked fringe volume sweeping toward the face.
+    rect(ctx, HAIR, -2 + hairTop, -29, 9, 2);
+    rect(ctx, HAIR_MID, -1 + hairTop, -29, 5, 1);
+    rect(ctx, HAIR_DEEP, 3 + hairTop, -28, 4, 1);
+    // Tiny sideburn beside the ear — trimmed close.
+    rect(ctx, HAIR, -1 + hairMid, -27, 3, 2);
+    rect(ctx, HAIR_DEEP, 1 + hairMid, -26, 1, 1);
+    rect(ctx, HAIR_DEEP, -1 + hairTip, -25, 3, 1);
+    // Close-cut back with a clean taper into the nape, over a hidden underlayer.
+    rect(ctx, HAIR_DEEP, -7, -24, 4, 5);
+    rect(ctx, HAIR, -9 + hairMid, -28, 8, 5);
+    rect(ctx, HAIR_MID, -7 + hairMid, -27, 1, 3);
+    rect(ctx, HAIR_SHEEN, -6 + hairMid, -26, 1, 2);
+    rect(ctx, HAIR, -8 + hairTip, -24, 6, 2);
+    rect(ctx, HAIR, -7 + hairWhip, -22, 5, 3);
+    rect(ctx, HAIR, -6 + hairWhip, -20, 4, 2);
+    rect(ctx, HAIR_DEEP, -9 + hairTip, -24, 1, 2);
+    rect(ctx, HAIR_DEEP, -3 + hairWhip, -21, 1, 2);
   }
 
   ctx.restore();
