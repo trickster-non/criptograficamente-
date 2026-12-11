@@ -16,4 +16,11 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  server: {
+    // Aceita os previews da Arena (subdomínios *.e2b.app) além do localhost.
+    allowedHosts: [".e2b.app"],
+  },
+  preview: {
+    allowedHosts: [".e2b.app"],
+  },
 });

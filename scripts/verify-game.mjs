@@ -24,7 +24,11 @@ const report = (test, details = {}) => { results.push({ test, passed: true, ...d
 
 function captureErrors(page) {
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', message => { if (message.type() === 'error' && !message.text().includes('fonts.googleapis')) errors.push(message.text()); });
+  page.on('console', message => {
+    const url = message.location()?.url ?? '';
+    // Falhas do CDN de fontes são de rede, não do app (verificado à parte).
+    if (message.type() === 'error' && !message.text().includes('fonts.googleapis') && !url.includes('fonts.g')) errors.push(message.text());
+  });
 }
 
 const position = page => page.getByTestId('game-canvas').evaluate(c => ({ col: Number(c.dataset.playerCol), row: Number(c.dataset.playerRow) }));
@@ -98,12 +102,13 @@ async function readSection(page, chest) {
   const section = articleData[chest.sectionIndex];
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
-  await page.waitForTimeout(550);
+  await page.waitForTimeout(250);
   const title = await page.locator('#chest-dialog-title').innerText();
-  assert.ok(title.startsWith(chest.label), `Header ${title}`);
-  assert.ok(title.includes(section.title.toUpperCase()), `Title ${title}`);
+  assert.equal(title, `Baú número ${chest.id + 1}`, `Header ${title}`);
   const viewportHeight = page.viewportSize().height;
   for (let i = 0; i < section.paragraphs.length; i++) {
+    // A digitação (efeito de terminal) precisa terminar antes de conferir o texto.
+    await page.locator(`[data-testid="article-block"][data-block-index="${i}"][data-typing="done"]`).waitFor({ timeout: 20000 });
     const block = section.paragraphs[i];
     const text = await dialog.innerText();
     for (const line of block.split('\n')) {
@@ -196,14 +201,15 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(1800);
   assert.equal(await page.title(), 'CRIPTOGRAFICAMENTE!');
-  assert.ok(await page.getByRole('heading', { name: 'CRIPTOGRAFICAMENTE!' }).isVisible());
+  assert.ok(await page.getByRole('heading', { name: 'CRIPTOGRAFICAMENTE' }).isVisible());
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({ path: `${artifacts}/title-desktop.png` });
   report('Desktop title, fonts, and responsive composition');
 
-  await page.getByRole('button', { name: 'Silenciar som' }).click();
-  assert.equal(await page.getByRole('button', { name: 'Ativar som' }).getAttribute('aria-pressed'), 'true');
-  await page.getByRole('button', { name: 'Ativar som' }).click();
+  // Sem ínicone de volume na tela: o som é controlado pelas teclas de volume do aparelho.
+  assert.equal(await page.getByRole('slider', { name: 'Volume' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Silenciar som' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Ativar som' }).count(), 0);
   await page.getByRole('button', { name: '[ INICIAR ]', exact: true }).click();
   await page.getByTestId('game-canvas').waitFor();
   assert.deepEqual(await position(page), { col: 7, row: 27 });
@@ -301,33 +307,20 @@ try {
   assert.ok(exitArrow.visible && exitArrow.g > 150, `Seta do portal ausente: ${JSON.stringify(exitArrow)}`);
   report('After chest 10, the arrow points to the exit portal', exitArrow);
 
-  const slider = page.getByRole('slider', { name: 'Volume' });
-  await slider.focus();
-  await page.keyboard.press('Home');
-  await page.waitForTimeout(900);
-  assert.equal(await slider.inputValue(), '0');
-  let gain = await page.evaluate(() => window.__audioContexts[0].gains[0].gain.value);
-  assert.ok(gain < 0.001, `Zero-volume gain: ${gain}`);
-  await page.keyboard.press('End');
-  await page.waitForTimeout(600);
-  await page.getByRole('button', { name: 'Silenciar som' }).click();
-  await page.waitForTimeout(800);
-  gain = await page.evaluate(() => window.__audioContexts[0].gains[0].gain.value);
-  assert.ok(gain < 0.001, `Muted gain: ${gain}`);
-  await page.getByRole('button', { name: 'Ativar som' }).click();
-  await page.waitForTimeout(650);
+  // Volume fixo e alto por padrão (quem regula é o aparelho) + efeitos reais.
   const audio = await page.evaluate(() => window.__audioContexts.map(a => ({ state: a.ctx.state, oscillators: a.oscillators, noiseSources: a.buffers, gain: a.gains[0].gain.value })));
   assert.equal(audio[0].state, 'running');
-  assert.ok(audio[0].oscillators > 100 && audio[0].noiseSources > 100 && audio[0].gain > 0.1);
-  report('Real Web Audio ambient, footsteps, chest sounds, mute, and volume', { audio });
+  assert.ok(audio[0].oscillators > 100 && audio[0].noiseSources > 100, `Poucos nós de áudio: ${JSON.stringify(audio)}`);
+  assert.ok(audio[0].gain > 0.5, `Master gain baixo demais: ${audio[0].gain}`);
+  report('Real Web Audio: passos e sons de baú, volume pelo aparelho', { audio });
 
-  // Teclado continua funcionando depois de usar um botão (mudo/volume).
-  await page.getByRole('button', { name: 'Silenciar som' }).focus();
+  // Teclado continua funcionando depois de usar um botão do D-pad.
+  await page.getByRole('button', { name: 'Ação: interagir' }).focus();
   const beforeKeys = await position(page);
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(150);
   assert.notDeepEqual(await position(page), beforeKeys);
-  await page.getByRole('button', { name: 'Silenciar som' }).blur();
+  await page.getByRole('button', { name: 'Ação: interagir' }).blur();
   report('Keyboard movement still works while a HUD button has focus');
 
   await walk(page, p => p.col === 14 && p.row === 1);
@@ -382,12 +375,12 @@ try {
   await touch.screenshot({ path: `${artifacts}/game-mobile.png` });
   await touch.getByRole('button', { name: 'Ação: interagir' }).tap();
   await touch.getByRole('dialog').waitFor();
-  await touch.waitForTimeout(600);
+  await touch.locator('[data-testid="article-block"][data-block-index="0"][data-typing="done"]').waitFor({ timeout: 20000 });
   const dialogBox = await touch.getByRole('dialog').boundingBox();
   assert.ok(dialogBox.y >= 0 && dialogBox.y + dialogBox.height <= 844 && dialogBox.x >= 0 && dialogBox.x + dialogBox.width <= 390, JSON.stringify(dialogBox));
   await touch.screenshot({ path: `${artifacts}/dialog-mobile.png` });
   await touch.getByRole('button', { name: '[ PRÓXIMO ▶ ]', exact: true }).tap();
-  await touch.waitForTimeout(300);
+  await touch.locator('[data-testid="article-block"][data-block-index="1"][data-typing="done"]').waitFor({ timeout: 20000 });
   await touch.screenshot({ path: `${artifacts}/dialog-mobile-block-2.png` });
   await touch.getByRole('button', { name: 'Fechar diálogo' }).tap();
   const touchLeft = await touch.getByRole('button', { name: 'Mover para a esquerda', exact: true }).boundingBox();

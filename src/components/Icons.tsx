@@ -26,15 +26,6 @@ export function MapIcon({ size = 40, className }: IconProps) {
   );
 }
 
-export function SpeakerIcon({ muted = false, size = 18 }: IconProps & { muted?: boolean }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-      <path d="M4 9H8L13 5V19L8 15H4V9Z" strokeLinejoin="miter" />
-      {muted ? <path d="M17 9L22 15M22 9L17 15" /> : <><path d="M16 8C19 10 19 14 16 16" /><path d="M19 5C24 9 24 15 19 19" /></>}
-    </svg>
-  );
-}
-
 export function ChestIcon({ size = 24, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">

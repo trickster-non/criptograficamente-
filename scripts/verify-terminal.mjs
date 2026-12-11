@@ -37,6 +37,8 @@ function bfsRoute(start, goalFn) {
 const TARGET = { col: 8, row: 9 };
 const getPos = page => page.getByTestId('game-canvas').evaluate(c => ({ col: Number(c.dataset.playerCol), row: Number(c.dataset.playerRow) }));
 const pass = t => console.log('PASS', t);
+// A digitação (efeito de terminal) precisa terminar antes de interagir/conferir.
+const typedDone = (page, i) => page.locator(`[data-testid="article-block"][data-block-index="${i}"][data-typing="done"]`).waitFor({ timeout: 20000 });
 
 async function walkTo(page, goalFn) {
   const pos = await getPos(page);
@@ -54,7 +56,11 @@ try {
   for (const [w, h] of [[1440, 900], [390, 844]]) {
     const page = await b.newPage({ viewport: { width: w, height: h } });
     page.on('pageerror', e => errors.push(e.message));
-    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('console', m => {
+      const url = m.location()?.url ?? '';
+      // Falhas do CDN de fontes são de rede, não do app (verificado à parte).
+      if (m.type() === 'error' && !url.includes('fonts.g')) errors.push(m.text());
+    });
     await page.goto('http://localhost:5173', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: '[ INICIAR ]', exact: true }).click();
     await page.getByTestId('game-canvas').waitFor();
@@ -74,6 +80,7 @@ try {
     await page.keyboard.press('e');
     const dialog = page.getByRole('dialog');
     await dialog.waitFor();
+    await typedDone(page, 0);
     assert.ok((await dialog.innerText()).includes('DNS'));
     const box = await dialog.boundingBox();
     assert.ok(box.y >= 0 && box.y + box.height <= h, `${w}x${h} dialog out of viewport: ${JSON.stringify(box)}`);
@@ -90,42 +97,48 @@ try {
     await dialog.getByRole('button', { name: 'Responder', exact: true }).click();
     await dialog.getByRole('textbox').fill('sim, cansei de propaganda em jogos');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
-    await page.waitForTimeout(300);
+    await typedDone(page, 1);
     assert.ok((await dialog.innerText()).includes('lista telefônica'));
     await page.screenshot({ path: `.artifacts/terminal-${w}x${h}-dns.png` });
     pass(`${w}x${h}: DNS explanation shown`);
 
     await dialog.getByRole('button', { name: 'Quero aprender →', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Quero aprender →', exact: true }).click();
     await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
 
     // Android.
     await dialog.getByRole('textbox').fill('Android');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
-    await page.waitForTimeout(300);
+    await typedDone(page, 3);
     assert.ok((await dialog.innerText()).includes('dns.adguard-dns.com'));
     await page.screenshot({ path: `.artifacts/terminal-${w}x${h}-android.png` });
     pass(`${w}x${h}: Android instructions shown`);
 
     // iOS.
     await dialog.getByRole('button', { name: '← Outro dispositivo', exact: true }).click();
+    await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
     await dialog.getByRole('textbox').fill('iPhone');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
-    await page.waitForTimeout(300);
+    await typedDone(page, 3);
     assert.ok((await dialog.innerText()).includes('94.140.14.14'));
     pass(`${w}x${h}: iOS instructions shown`);
 
     // Windows.
     await dialog.getByRole('button', { name: '← Outro dispositivo', exact: true }).click();
+    await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
     await dialog.getByRole('textbox').fill('Windows PC');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
-    await page.waitForTimeout(300);
+    await typedDone(page, 3);
     assert.ok((await dialog.innerText()).includes('Painel de Controle'));
     await page.screenshot({ path: `.artifacts/terminal-${w}x${h}-windows.png` });
     pass(`${w}x${h}: Windows instructions shown`);
 
     // Unknown device.
     await dialog.getByRole('button', { name: '← Outro dispositivo', exact: true }).click();
+    await dialog.getByRole('textbox').waitFor();
+    await typedDone(page, 2);
     await dialog.getByRole('textbox').fill('PlayStation 9000');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
     await page.waitForTimeout(200);
@@ -135,7 +148,7 @@ try {
     // Close via button.
     await dialog.getByRole('textbox').fill('Android');
     await dialog.getByRole('button', { name: 'ENVIAR', exact: true }).click();
-    await page.waitForTimeout(200);
+    await typedDone(page, 3);
     await dialog.getByRole('button', { name: 'Entendido ✓', exact: true }).click();
     assert.equal(await page.getByRole('dialog').count(), 0);
     pass(`${w}x${h}: closed via button`);

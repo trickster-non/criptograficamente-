@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { articleData } from '../data/article';
-import { ArrowIcon, ChestIcon } from './Icons';
+import TypedBlock from './TypedBlock';
+import { ArrowIcon } from './Icons';
 import type { GuideTarget } from '../utils/guide';
 
 interface Props {
@@ -18,17 +19,10 @@ interface Props {
 
 type DialogPhase = 'reading' | 'choice' | 'questions' | 'answer';
 
-// Cada linha do bloco é um parágrafo; linhas iniciadas por "# " são subtítulos.
-function ArticleBlock({ text }: { text: string }) {
-  return (
-    <div className="dialog-paragraph" data-testid="article-block">
-      {text.split('\n').map((line, i) =>
-        line.startsWith('# ')
-          ? <h3 key={i} className="dialog-subheading">{line.slice(2)}</h3>
-          : <p key={i} className="dialog-line">{line}</p>,
-      )}
-    </div>
-  );
+/** "Baú 3" vira "Baú número 3"; rótulos fora do padrão passam direto. */
+function chestTitle(label: string): string {
+  const match = /^baú\s*(\d+)$/i.exec(label.trim());
+  return match ? `Baú número ${match[1]}` : label;
 }
 
 export default function DialogBox({
@@ -41,6 +35,7 @@ export default function DialogBox({
   const [customQ, setCustomQ] = useState('');
   const dialogRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const skipTypingRef = useRef<() => void>(() => {});
 
   // O foco vai para o próprio diálogo (não para um botão), para que a tecla
   // usada para abrir o baú nunca acione "X" ou "PRÓXIMO" sem querer.
@@ -79,15 +74,37 @@ export default function DialogBox({
     setPhase('answer');
   };
 
+  // Durante a digitação, o primeiro clique/tecla completa o texto na hora.
+  // "X" e ESC continuam fechando direto — são ações explícitas.
+  const isTyping = () => !!dialogRef.current?.querySelector('[data-typing="running"]');
+
+  const handleClickCapture = (e: React.MouseEvent) => {
+    if (!isTyping()) return;
+    if ((e.target as HTMLElement).closest('.dialog-close')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    skipTypingRef.current();
+  };
+
+  const handleKeyDownCapture = (e: React.KeyboardEvent) => {
+    // Repetição de tecla (segurar a tecla que abriu o baú) não pula a digitação.
+    if (!isTyping() || e.key === 'Escape' || e.repeat) return;
+    e.preventDefault();
+    e.stopPropagation();
+    skipTypingRef.current();
+  };
+
   return (
     <div className="dialog-positioner">
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="thought-bubble chest-dialog animate-slide-up"
+        className="chest-dialog animate-terminal-open"
         role="dialog"
         aria-modal="true"
         aria-labelledby="chest-dialog-title"
+        onClickCapture={handleClickCapture}
+        onKeyDownCapture={handleKeyDownCapture}
         onKeyDown={e => {
           if (e.key !== 'Tab') return;
           const elements = dialogRef.current?.querySelectorAll<HTMLElement>('button, input, [tabindex="0"]');
@@ -100,10 +117,8 @@ export default function DialogBox({
         }}
       >
         <div className="dialog-header">
-          <ChestIcon size={23} />
-          <span id="chest-dialog-title" className="dialog-heading">
-            {chestLabel} <span className="dialog-heading-divider">/</span> {section ? section.title.toUpperCase() : 'ARTIGO PENDENTE'}
-          </span>
+          <span className="dialog-prompt" aria-hidden="true">&gt;</span>
+          <span id="chest-dialog-title" className="dialog-heading">{chestTitle(chestLabel)}</span>
           <button type="button" onClick={onClose} className="dialog-close" aria-label="Fechar diálogo">X</button>
         </div>
 
@@ -124,21 +139,22 @@ export default function DialogBox({
                 <div className="dialog-body">
                   {previousLabel && paraIdx === 0 && (
                     <div className="dialog-continued" data-testid="dialog-continued">
-                      <span aria-hidden="true">←</span>
+                      <span aria-hidden="true">&gt;</span>
                       <span>Continuação do <strong>{previousLabel}</strong>: siga a leitura de onde parou.</span>
                     </div>
                   )}
-                  <div className="dialog-kicker dialog-kicker-row">
-                    <span>BLOCO {paraIdx + 1} / {totalParas}</span>
-                    {partNumber && totalParts ? <span>PARTE {partNumber} DE {totalParts}</span> : null}
-                  </div>
-                  <ArticleBlock text={section.paragraphs[paraIdx]} />
+                  <TypedBlock
+                    key={paraIdx}
+                    text={section.paragraphs[paraIdx]}
+                    blockIndex={paraIdx}
+                    skipRef={skipTypingRef}
+                  />
                 </div>
               )}
 
               {phase === 'choice' && (
                 <div className="dialog-body space-y-4">
-                  <p className="text-sm text-cyan-200 font-bold">O que você quer fazer?</p>
+                  <p className="dialog-question-title">O que você quer fazer?</p>
                   <div className="flex flex-col sm:flex-row gap-2">
                     <button type="button" onClick={() => setPhase('questions')} className="dialog-button flex-1">TENHO DÚVIDAS</button>
                     <button type="button" onClick={onClose} className="dialog-button primary flex-1">JÁ ENTENDI</button>
@@ -174,11 +190,11 @@ export default function DialogBox({
                 <div className="dialog-body space-y-4">
                   <div className="question-summary">
                     <p className="dialog-kicker">PERGUNTA:</p>
-                    <p className="text-xs sm:text-sm italic text-cyan-200">{answer.q}</p>
+                    <p className="dialog-answer-question">{answer.q}</p>
                   </div>
                   <div className="answer-summary">
                     <p className="dialog-kicker">RESPOSTA:</p>
-                    <p className="text-xs sm:text-sm leading-relaxed text-cyan-50">{answer.a}</p>
+                    <p className="dialog-answer-text">{answer.a}</p>
                   </div>
                   <div className="flex gap-2">
                     <button type="button" onClick={() => { setAnswer(null); setPhase('questions'); }} className="dialog-button flex-1">← OUTRA DÚVIDA</button>
@@ -187,6 +203,13 @@ export default function DialogBox({
                 </div>
               )}
             </div>
+
+            {phase === 'reading' && (
+              <div className="dialog-status" data-testid="dialog-status">
+                <span>BLOCO {paraIdx + 1} / {totalParas}</span>
+                {partNumber && totalParts ? <span>PARTE {partNumber} DE {totalParts}</span> : null}
+              </div>
+            )}
 
             {phase === 'reading' && (
               <div className="dialog-actions">
