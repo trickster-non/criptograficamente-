@@ -238,179 +238,289 @@ function drawChest(ctx: Ctx, chest: ChestData, next: boolean, time: number, prev
   ctx.restore();
 }
 
+// Motion cues computed each frame by the render loop: hair follow-through,
+// forward lean with speed, turn settle and a small head nod.
+export interface PlayerMotion {
+  hair: number;
+  lean: number;
+  turn: number;
+  nod: number;
+  blink: boolean;
+}
+
 // All sprite coordinates are local. Its world position is applied only by the caller.
-function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number, time: number) {
+// Stylish minimalist explorer: long dark hair that trails the stride, cream knit
+// sweater, charcoal trousers and clean sneakers. Arms lag the legs half a beat
+// and the hair lags the body, so every step has follow-through.
+export function drawPlayer(ctx: Ctx, dir: Direction, phase: number, walk: number, time: number, motion: PlayerMotion) {
   const side = dir === 'left' || dir === 'right';
   const back = dir === 'up';
-  const swing = Math.round(Math.sin(phase) * 3 * walk);
+
+  const legSwing = Math.round(Math.sin(phase) * 3 * walk);
   const leftLift = Math.round(Math.max(0, Math.sin(phase)) * 2 * walk);
   const rightLift = Math.round(Math.max(0, -Math.sin(phase)) * 2 * walk);
-  const sway = Math.round(Math.sin(phase) * walk);
+  // Arms trail the legs by half a beat — the classic lag that reads as life.
+  const armPhase = phase - 0.5;
+  const armSwing = Math.round(Math.sin(armPhase) * 3.2 * walk);
+  const armLift = (p: number) => Math.round(Math.max(0, Math.sin(armPhase + p)) * walk);
+  const sway = Math.round(Math.sin(phase) * 1.2 * walk);
   const breath = walk < 0.15 && Math.sin(time / 650) > 0.5 ? -1 : 0;
-  const bodyBob = Math.round(-Math.abs(Math.sin(phase)) * walk) + breath;
+  const bodyBob = Math.round(-Math.abs(Math.sin(phase)) * 1.1 * walk) + breath;
+
+  const leanX = Math.round(motion.lean);
+  const turnX = Math.round(motion.turn * 1.5);
+  const hairTop = Math.round(motion.hair * 0.25);
+  const hairMid = Math.round(motion.hair * 0.6);
+  const hairTip = Math.round(motion.hair);
+  const hairWhip = Math.round(motion.hair * 1.3);
+
+  // Palette: dark flowing hair, cream knit, charcoal trousers, clean sneakers.
+  const HAIR = '#17171f';
+  const HAIR_DEEP = '#0d0d13';
+  const HAIR_MID = '#232330';
+  const HAIR_SHEEN = '#34344a';
+  const KNIT = '#e9e3d3';
+  const KNIT_LIGHT = '#f4efe1';
+  const KNIT_SHAD = '#cfc8b4';
+  const KNIT_DEEP = '#b3ab95';
+  const TRIM = '#26262e';
+  const PANTS = '#2e2e37';
+  const PANTS_LIGHT = '#41414c';
+  const PANTS_SHAD = '#1d1d25';
+  const PANTS_DEEP = '#141419';
+  const SHOE = '#ece7d9';
+  const SHOE_LIGHT = '#f7f3e7';
+  const SHOE_MID = '#d6d0bf';
+  const SOLE = '#22222b';
+  const SOLE_LIGHT = '#3a3a45';
+  const SKIN = '#e3c39a';
+  const SKIN_LIGHT = '#f0d3ac';
+  const SKIN_SHAD = '#c39c74';
+  const EYE = '#1d1622';
+  const EYE_LIGHT = '#f0ead8';
+  const LASH = '#8f6f55';
+  const PACK = '#26262f';
+  const PACK_LIGHT = '#3b3b47';
+  const PACK_SHAD = '#181820';
+  const BUCKLE = '#8f8a7c';
 
   ctx.save();
   if (dir === 'left') ctx.scale(-1, 1);
 
-  // Boots remain at the same ground line when planted; their stride is driven
-  // by distance travelled, rather than a timer unrelated to movement.
+  // Slim trousers and clean sneakers. Feet stay planted: the stride is driven
+  // by distance travelled, and the lifted foot breaks the ground line mid-step.
   const leg = (x: number, offset: number, lift: number, far: boolean) => {
     const dx = side ? offset : Math.round(offset / 3);
     const px = x + dx;
-    // Tapered trousers, turned cuff and a stepped leather boot silhouette.
-    rect(ctx, '#102329', px, 6, 7, 9 - lift);
-    rect(ctx, far ? '#30474b' : '#496561', px + 1, 7, 5, 7 - lift);
-    rect(ctx, far ? '#405653' : '#718477', px + 1, 8, 2, 4 - lift);
-    rect(ctx, '#283d3c', px + 4, 10, 1, 3 - lift);
-    rect(ctx, '#768070', px + 1, 12 - lift, 4, 1);
-    rect(ctx, '#162a29', px, 14 - lift, 7, 3);
-    rect(ctx, '#172422', px - (side ? 0 : 1), 16 - lift, side ? 9 : 8, 3);
-    rect(ctx, '#4e5240', px + 1, 14 - lift, 5, 3);
-    rect(ctx, '#796e50', px + 1, 15 - lift, side ? 7 : 5, 2);
-    rect(ctx, '#b09a6b', px + 2, 15 - lift, 3, 1);
-    rect(ctx, '#24312b', px - (side ? 0 : 1), 18 - lift, side ? 9 : 8, 1);
+    rect(ctx, far ? PANTS_SHAD : PANTS, px, 6, 7, 6 - lift);
+    rect(ctx, far ? '#26262e' : PANTS_LIGHT, px + 1, 7, 2, 4 - lift);
+    rect(ctx, far ? PANTS_DEEP : PANTS_SHAD, px + 4, 6, 3, 6 - lift);
+    // Sneaker: cream upper, light midsole, dark outsole with a small heel tab.
+    rect(ctx, far ? '#c9c3b2' : SHOE, px, 12 - lift, 7, 3);
+    rect(ctx, far ? '#b3ad9c' : SHOE_MID, px + 2, 13 - lift, 4, 1);
+    if (!far) rect(ctx, SHOE_LIGHT, px + 1, 12 - lift, 3, 1);
+    if (!far && side) rect(ctx, SHOE_LIGHT, px + 5, 12 - lift, 2, 2);
+    rect(ctx, far ? '#cfc9b8' : '#f2eee0', px - 1, 15 - lift, 9, 2);
+    rect(ctx, far ? PANTS_DEEP : SOLE, px - 1, 17 - lift, 9, 2);
+    if (!far) rect(ctx, SOLE_LIGHT, px, 17 - lift, 3, 1);
   };
   if (side) {
-    leg(-4, -swing, rightLift, true);
-    leg(-3, swing, leftLift, false);
+    leg(-4, -legSwing, rightLift, true);
+    leg(-3, legSwing, leftLift, false);
   } else {
-    leg(-8, swing, leftLift, false);
-    leg(1, -swing, rightLift, true);
+    leg(-8, legSwing, leftLift, false);
+    leg(1, -legSwing, rightLift, true);
   }
 
   ctx.save();
-  ctx.translate(sway, bodyBob);
+  ctx.translate(sway + turnX, bodyBob);
 
-  // A layered leather-and-canvas backpack, behind the silhouette in profile.
-  const pack = (x: number, y: number, narrow: boolean) => {
-    const w = narrow ? 8 : 16;
-    // Stepped outline and offset planes suggest a rounded canvas pack.
-    rect(ctx, '#172a28', x + 2, y - 2, w - 4, 2);
-    rect(ctx, '#172a28', x + 1, y, w - 2, 1);
-    rect(ctx, '#172a28', x, y + 1, w, 14);
-    rect(ctx, '#172a28', x + 1, y + 15, w - 2, 2);
-    rect(ctx, '#625d45', x + 1, y + 2, w - 2, 13);
-    rect(ctx, '#8d7954', x + 2, y + 1, w - 4, 14);
-    rect(ctx, '#b49b6b', x + 2, y + 2, w - 5, 9);
-    rect(ctx, '#d0b884', x + 3, y + 2, w - 6, 2);
-    rect(ctx, '#746448', x + w - 3, y + 4, 1, 9);
-    rect(ctx, '#6b5d42', x + 1, y + 5, w - 2, 2);
-    rect(ctx, '#a68f63', x + 2, y + 5, w - 4, 1);
-    rect(ctx, '#e0c994', x + Math.floor(w / 2) - 1, y + 5, 2, 3);
-    rect(ctx, '#514c39', x + 2, y + 10, w - 4, 5);
-    rect(ctx, '#99835b', x + 3, y + 10, w - 6, 3);
-    rect(ctx, '#c3a978', x + 3, y + 10, w - 6, 1);
-    rect(ctx, '#d0bb8d', x + 2, y - 2, w - 4, 2);
-    rect(ctx, '#766849', x + 3, y - 2, 1, 2);
-    rect(ctx, '#766849', x + w - 4, y - 2, 1, 2);
-  };
-  if (side) pack(-13 - Math.round(sway / 2), -12, true);
-
-  // Tunic, scarf and belt: dark outline, midtone and lit pixel edges.
-  rect(ctx, '#102b2e', -7, -14, 14, 1);
-  rect(ctx, '#102b2e', -9, -13, 18, 18);
-  rect(ctx, '#102b2e', -8, 5, 16, 4);
-  rect(ctx, '#326c64', -8, -12, 16, 17);
-  rect(ctx, '#559c8e', -7, -11, 13, 14);
-  rect(ctx, '#82bda4', -6, -11, 6, 2);
-  rect(ctx, '#76b4a0', -7, -9, 2, 7);
-  rect(ctx, '#3a7d71', 4, -9, 3, 13);
-  // Short broken strokes describe fabric folds, rather than flat panels.
-  rect(ctx, '#3b7a70', -6, -3, 2, 1);
-  rect(ctx, '#3b7a70', -5, -2, 3, 1);
-  rect(ctx, '#78b19b', 2, -5, 2, 1);
-  rect(ctx, '#2d655d', 3, 1, 3, 1);
-  rect(ctx, '#79aa91', -6, 2, 3, 1);
-  rect(ctx, '#204b49', -8, 4, 16, 3);
-  rect(ctx, '#a18b5e', -7, 4, 14, 2);
-  rect(ctx, '#e0cb94', -1, 4, 3, 2);
-  rect(ctx, '#1c4542', -8, 7, 16, 2);
-  rect(ctx, '#a9946b', -5, -13, 10, 3);
-  rect(ctx, '#dfc998', -4, -13, 8, 2);
-  if (!back) {
-    rect(ctx, '#c0aa7b', -7, -10, 2, 12);
-    rect(ctx, '#786d4c', -5, -7, 2, 3);
-    rect(ctx, '#d6bb87', -4, -6, 2, 1);
-    rect(ctx, '#c0aa7b', 5, -10, 2, 10);
-    rect(ctx, '#d6c599', -1, -8, 2, 2);
-    rect(ctx, '#b3c5a5', 0, -3, 1, 2);
-    rect(ctx, '#b3c5a5', 0, 1, 1, 1);
+  // Compact matte backpack — a single sleek volume behind the profile.
+  if (side) {
+    rect(ctx, PACK_SHAD, -15, -12, 9, 13);
+    rect(ctx, PACK, -14, -11, 8, 11);
+    rect(ctx, TRIM, -14, -13, 8, 2);
+    rect(ctx, PACK_LIGHT, -13, -10, 3, 3);
+    rect(ctx, PACK_SHAD, -13, -6, 5, 1);
+    rect(ctx, PACK_LIGHT, -11, -3, 1, 3);
+    rect(ctx, BUCKLE, -12, -6, 1, 1);
   }
 
-  // Arms counter-swing with the corresponding legs. All coordinates are
-  // quantized to whole canvas pixels to preserve the hand-drawn pixel style.
-  const arm = (x: number, offset: number, far: boolean) => {
+  // In front view the hair mass shows between the curtains, behind the neck.
+  if (!side && !back) {
+    rect(ctx, HAIR, -5 + hairTip, -19, 10, 11);
+    rect(ctx, HAIR_MID, -3 + hairTip, -17, 1, 5);
+    rect(ctx, HAIR_DEEP, 2 + hairTip, -15, 1, 5);
+  }
+
+  // Cream knit sweater: drop shoulders, tapered waist, dark trim and belt.
+  // The collar band lives with the head group, so the neck never leaks below
+  // the chin as the head bobs.
+  rect(ctx, KNIT_SHAD, -9, -13, 18, 17);
+  rect(ctx, KNIT, -8, -13, 16, 17);
+  rect(ctx, KNIT_LIGHT, -7, -12, 4, 1);
+  rect(ctx, KNIT_LIGHT, -8, -11, 1, 7);
+  rect(ctx, KNIT_SHAD, 5, -11, 3, 12);
+  rect(ctx, KNIT_DEEP, -5, -6, 3, 1);
+  rect(ctx, KNIT_DEEP, -4, -5, 4, 1);
+  rect(ctx, '#d8d1bd', 1, -7, 2, 1);
+  rect(ctx, KNIT_DEEP, 2, -2, 3, 1);
+  rect(ctx, '#d8d1bd', -6, -1, 3, 1);
+  rect(ctx, TRIM, -8, 2, 16, 2);
+  rect(ctx, PANTS_SHAD, -8, 4, 16, 2);
+  rect(ctx, BUCKLE, -1, 4, 2, 2);
+  rect(ctx, PANTS, -8, 6, 16, 2);
+  rect(ctx, PANTS_SHAD, -8, 6, 16, 1);
+
+  // Arms counter-swing against the legs, trailing them by half a beat.
+  const arm = (x: number, offset: number, lift: number, far: boolean) => {
     const dx = side ? offset : Math.round(offset / 3);
     const dy = side ? 0 : -offset;
-    rect(ctx, '#173735', x + dx, -11, 5, 12 + dy);
-    rect(ctx, far ? '#39776c' : '#68a894', x + dx + 1, -10, 3, 8 + dy);
-    rect(ctx, far ? '#4c8879' : '#8dc1a8', x + dx + 1, -9, 2, 2);
-    rect(ctx, '#3a766a', x + dx + 2, -4 + Math.round(dy / 2), 2, 1);
-    rect(ctx, '#2d5c52', x + dx, 0 + dy, 5, 3);
-    rect(ctx, '#b89a73', x + dx + 1, 3 + dy, 4, 4);
-    rect(ctx, '#e1c399', x + dx + 1, 3 + dy, 3, 2);
-    rect(ctx, '#91785e', x + dx + 2, 6 + dy, 3, 1);
+    rect(ctx, far ? KNIT_DEEP : KNIT_SHAD, x + dx, -11, 5, 11 + dy - lift);
+    rect(ctx, far ? '#c9c2ae' : KNIT, x + dx + 1, -11, 4, 10 + dy - lift);
+    if (!far) rect(ctx, KNIT_LIGHT, x + dx + 1, -10, 2, 3);
+    rect(ctx, TRIM, x + dx, dy - lift, 5, 1);
+    rect(ctx, SKIN_SHAD, x + dx + 1, dy + 1 - lift, 3, 3);
+    rect(ctx, SKIN, x + dx + 1, dy + 1 - lift, 3, 2);
+    if (!far) rect(ctx, SKIN_LIGHT, x + dx + 1, dy + 1 - lift, 2, 1);
   };
   if (side) {
-    arm(-5, swing, true);
-    arm(3, -swing, false);
+    arm(-5, armSwing, armLift(0), true);
+    arm(3, -armSwing, armLift(Math.PI), false);
   } else {
-    arm(-13, -swing, false);
-    arm(8, swing, true);
+    arm(-13, -armSwing, armLift(Math.PI), false);
+    arm(8, armSwing, armLift(0), true);
   }
-  if (back) pack(-8 + Math.round(-sway / 2), -11, false);
 
-  // Neck and expressive face, framed by a swept, multi-tone hairstyle.
-  rect(ctx, '#20302c', -7, -15, 14, 3);
-  rect(ctx, '#bd9e78', -3, -16, 6, 4);
-  rect(ctx, '#e0c398', -2, -16, 4, 2);
-  // Stepped silhouette avoids a square head and gives the hair a crown.
-  rect(ctx, '#202c29', -7, -30, 14, 15);
-  rect(ctx, '#202c29', -8, -28, 16, 11);
-  rect(ctx, '#202c29', -6, -15, 12, 2);
-  rect(ctx, '#b99a75', -9, -23, 2, 5);
-  rect(ctx, '#b99a75', 7, -23, 2, 5);
-  rect(ctx, '#d8bc91', -7, -27, 14, 12);
-  rect(ctx, '#e7cda1', -6, -25, 11, 7);
-  rect(ctx, '#bc9d78', -6, -16, 12, 2);
-  rect(ctx, '#25312d', -8, -29, 16, 4);
-  rect(ctx, '#25312d', -7, -31, 14, 3);
-  rect(ctx, '#25312d', -5, -33, 10, 3);
-  rect(ctx, '#414a3b', -7, -30, 14, 4);
-  rect(ctx, '#59604a', -5, -32, 9, 3);
-  rect(ctx, '#7a795b', -4, -31, 5, 1);
-  rect(ctx, '#687058', -7, -29, 3, 1);
-  rect(ctx, '#30392f', 5, -29, 2, 3);
-  rect(ctx, '#3b4236', -9, -27, 4, 4);
-  rect(ctx, '#3b4236', 5, -27, 4, 4);
+  // In back view the pack sits on the sweater; long hair will drape over it.
   if (back) {
-    rect(ctx, '#343e34', -8, -27, 16, 11);
-    rect(ctx, '#4d5743', -7, -27, 4, 8);
-    rect(ctx, '#5f654c', -5, -28, 7, 2);
-    rect(ctx, '#26352e', 5, -26, 3, 9);
-    rect(ctx, '#58634b', -3, -19, 5, 2);
-  } else if (side) {
-    rect(ctx, '#394337', -7, -26, 5, 7);
-    rect(ctx, '#53604a', -6, -27, 4, 4);
-    rect(ctx, '#705b49', 3, -23, 3, 1);
-    rect(ctx, '#1d302e', 4, -22, 2, 3);
-    rect(ctx, '#e8e0c3', 5, -22, 1, 1);
-    rect(ctx, '#e2c69b', 7, -21, 2, 3);
-    rect(ctx, '#a47f65', 5, -16, 3, 1);
-  } else {
-    rect(ctx, '#41483a', -7, -27, 5, 3);
-    rect(ctx, '#41483a', 1, -27, 6, 2);
-    rect(ctx, '#725b4b', -5, -23, 3, 1);
-    rect(ctx, '#725b4b', 2, -23, 3, 1);
-    rect(ctx, '#1d302e', -5, -22, 3, 3);
-    rect(ctx, '#1d302e', 2, -22, 3, 3);
-    rect(ctx, '#e8e0c3', -4, -22, 1, 1);
-    rect(ctx, '#e8e0c3', 3, -22, 1, 1);
-    rect(ctx, '#c4a37d', -1, -20, 2, 2);
-    rect(ctx, '#a47f65', -2, -16, 4, 1);
-    rect(ctx, '#e1b99a', -5, -18, 2, 1);
-    rect(ctx, '#e1b99a', 3, -18, 2, 1);
+    rect(ctx, PACK_SHAD, -8, -12, 16, 14);
+    rect(ctx, PACK, -7, -11, 14, 12);
+    rect(ctx, TRIM, -7, -13, 14, 2);
+    rect(ctx, PACK_LIGHT, -6, -10, 4, 3);
+    rect(ctx, PACK_SHAD, -7, -5, 14, 1);
+    rect(ctx, PACK_SHAD, -9, -11, 2, 9);
+    rect(ctx, PACK_SHAD, 7, -11, 2, 9);
+    rect(ctx, BUCKLE, -1, -3, 2, 2);
   }
+
+  // Head group: leans into the stride in profile and nods at twice the step rate.
+  ctx.save();
+  ctx.translate(side ? leanX : 0, motion.nod);
+
+  // Neck and collar band, drawn with the head so the chin always sits clean.
+  rect(ctx, SKIN_SHAD, -1, -16, 2, 3);
+  rect(ctx, SKIN, -1, -16, 2, 2);
+  rect(ctx, TRIM, -5, -15, 10, 2);
+
+  if (back) {
+    // Full back mass: rounded crown, fall over the shoulders, split tips.
+    rect(ctx, HAIR_DEEP, -5 + hairTop, -35, 10, 1);
+    rect(ctx, HAIR, -6 + hairTop, -34, 12, 2);
+    rect(ctx, HAIR, -8 + hairTop, -32, 16, 4);
+    rect(ctx, HAIR_SHEEN, -3 + hairTop, -34, 5, 1);
+    rect(ctx, HAIR_SHEEN, -5 + hairTop, -33, 2, 1);
+    rect(ctx, HAIR, -9 + hairMid, -28, 18, 8);
+    rect(ctx, HAIR_MID, -5 + hairMid, -27, 1, 6);
+    rect(ctx, HAIR_MID, 3 + hairMid, -26, 1, 5);
+    rect(ctx, HAIR_DEEP, -9 + hairMid, -28, 1, 8);
+    rect(ctx, HAIR_DEEP, 8 + hairMid, -28, 1, 8);
+    rect(ctx, HAIR, -8 + hairTip, -21, 16, 6);
+    rect(ctx, HAIR, -8 + hairTip, -15, 5, 4);
+    rect(ctx, HAIR, -3 + hairWhip, -15, 7, 5);
+    rect(ctx, HAIR, 3 + hairTip, -15, 5, 3);
+    rect(ctx, HAIR_DEEP, -3 + hairTip, -15, 1, 3);
+    rect(ctx, HAIR_DEEP, 3 + hairWhip, -15, 1, 4);
+    rect(ctx, HAIR_MID, -5 + hairTip, -13, 1, 2);
+    rect(ctx, HAIR_MID, 0 + hairWhip, -13, 1, 3);
+  }
+
+  if (!side && !back) {
+    // Face, framed by the fringe and two falling curtains.
+    rect(ctx, SKIN_SHAD, -7, -27, 14, 12);
+    rect(ctx, SKIN, -6, -26, 12, 10);
+    rect(ctx, SKIN_LIGHT, -4, -25, 6, 3);
+    rect(ctx, SKIN_SHAD, 4, -23, 2, 5);
+    rect(ctx, SKIN_SHAD, -6, -17, 12, 1);
+    if (motion.blink) {
+      rect(ctx, LASH, -4, -21, 3, 1);
+      rect(ctx, LASH, 2, -21, 3, 1);
+    } else {
+      rect(ctx, EYE, -4, -22, 3, 2);
+      rect(ctx, EYE, 2, -22, 3, 2);
+      rect(ctx, EYE_LIGHT, -3, -22, 1, 1);
+      rect(ctx, EYE_LIGHT, 3, -22, 1, 1);
+    }
+    rect(ctx, SKIN_SHAD, -5, -24, 2, 1);
+    rect(ctx, SKIN_SHAD, 4, -24, 2, 1);
+    rect(ctx, SKIN_SHAD, -1, -20, 2, 1);
+    rect(ctx, '#b07c60', -1, -18, 2, 1);
+    // Rounded crown in three steps, with thin curved sheen streaks.
+    rect(ctx, HAIR_DEEP, -5 + hairTop, -35, 10, 1);
+    rect(ctx, HAIR, -6 + hairTop, -34, 12, 2);
+    rect(ctx, HAIR, -8 + hairTop, -32, 16, 4);
+    rect(ctx, HAIR_SHEEN, -3 + hairTop, -34, 5, 1);
+    rect(ctx, HAIR_SHEEN, -5 + hairTop, -33, 2, 1);
+    rect(ctx, HAIR_MID, 3 + hairTop, -33, 3, 2);
+    // Fringe with a side part at x = 2; the left sweep dips one pixel lower.
+    rect(ctx, HAIR, -8 + hairTop, -28, 16, 2);
+    rect(ctx, HAIR, -8 + hairTop, -26, 10, 1);
+    rect(ctx, HAIR_DEEP, 4 + hairTop, -27, 4, 1);
+    rect(ctx, HAIR_MID, -6 + hairTop, -27, 4, 1);
+    // Curtains: tapered bands, tips carrying most of the sway.
+    rect(ctx, HAIR, -10 + hairMid, -27, 4, 8);
+    rect(ctx, HAIR_MID, -9 + hairMid, -25, 1, 4);
+    rect(ctx, HAIR, -10 + hairTip, -20, 4, 6);
+    rect(ctx, HAIR, -9 + hairWhip, -15, 3, 5);
+    rect(ctx, HAIR_DEEP, -10 + hairTip, -20, 1, 6);
+    rect(ctx, HAIR, 6 + hairMid, -27, 4, 8);
+    rect(ctx, HAIR_MID, 9 + hairMid, -25, 1, 4);
+    rect(ctx, HAIR, 6 + hairTip, -20, 4, 6);
+    rect(ctx, HAIR_DEEP, 7 + hairWhip, -15, 3, 5);
+  }
+
+  if (side) {
+    // Profile: nose forward, hair swept back with a lock beside the ear.
+    rect(ctx, SKIN_SHAD, -4, -27, 11, 12);
+    rect(ctx, SKIN, -3, -26, 10, 10);
+    rect(ctx, SKIN_LIGHT, 0, -25, 5, 3);
+    rect(ctx, SKIN_SHAD, -4, -21, 2, 4);
+    rect(ctx, SKIN_SHAD, -3, -17, 7, 1);
+    if (motion.blink) {
+      rect(ctx, LASH, 3, -21, 3, 1);
+    } else {
+      rect(ctx, EYE, 3, -22, 3, 2);
+      rect(ctx, EYE_LIGHT, 4, -22, 1, 1);
+    }
+    rect(ctx, SKIN_SHAD, 2, -24, 3, 1);
+    rect(ctx, SKIN, 6, -21, 2, 1);
+    rect(ctx, SKIN, 7, -20, 2, 2);
+    rect(ctx, SKIN_SHAD, 7, -18, 1, 1);
+    rect(ctx, '#b07c60', 5, -18, 2, 1);
+    // Rounded crown shifted forward, thin sheen following the curve.
+    rect(ctx, HAIR_DEEP, -3 + hairTop, -35, 9, 1);
+    rect(ctx, HAIR, -5 + hairTop, -34, 13, 2);
+    rect(ctx, HAIR, -8 + hairTop, -32, 15, 5);
+    rect(ctx, HAIR_SHEEN, -1 + hairTop, -34, 4, 1);
+    rect(ctx, HAIR_SHEEN, -3 + hairTop, -33, 2, 1);
+    rect(ctx, HAIR_MID, 3 + hairTop, -33, 3, 2);
+    // Fringe sweeps toward the face; the lock stays beside the ear.
+    rect(ctx, HAIR, -2 + hairTop, -28, 9, 2);
+    rect(ctx, HAIR, -4 + hairTop, -27, 5, 1);
+    rect(ctx, HAIR_DEEP, 3 + hairTop, -27, 4, 1);
+    rect(ctx, HAIR, -1 + hairMid, -27, 3, 7);
+    rect(ctx, HAIR_DEEP, 1 + hairMid, -26, 1, 5);
+    rect(ctx, HAIR, -1 + hairTip, -21, 2, 3);
+    // Long fall behind: three tapered bands, each lagging a little more.
+    rect(ctx, HAIR, -10 + hairMid, -27, 8, 9);
+    rect(ctx, HAIR_MID, -8 + hairMid, -25, 1, 5);
+    rect(ctx, HAIR, -11 + hairTip, -19, 8, 7);
+    rect(ctx, HAIR_MID, -7 + hairTip, -17, 1, 4);
+    rect(ctx, HAIR, -10 + hairWhip, -13, 6, 4);
+    rect(ctx, HAIR_DEEP, -11 + hairTip, -19, 1, 8);
+  }
+
+  ctx.restore();
   ctx.restore();
   ctx.restore();
 }
@@ -461,6 +571,13 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
     let initialized = false;
     let walkPhase = 0;
     let walkAmount = 0;
+    // Secondary motion state: hair follow-through, lean, turn settle, speed.
+    let hairX = 0;
+    let hairV = 0;
+    let leanSmooth = 0;
+    let speedSmooth = 0;
+    let turnImpulse = 0;
+    let lastDir: Direction = initial.dir;
 
     const render = (time: number) => {
       if (disposed) return;
@@ -476,16 +593,52 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
       position.x += (targetX - position.x) * lerp;
       position.y += (targetY - position.y) * lerp;
       const distance = Math.hypot(position.x - previousX, position.y - previousY);
+      const speed = distance / dt;
+      speedSmooth += (speed - speedSmooth) * (1 - Math.exp(-dt / 140));
       walkPhase += distance / 5;
-      const walking = distance / dt > 0.025 ? 1 : 0;
-      walkAmount += (walking - walkAmount) * (1 - Math.exp(-dt / 70));
+      const walking = speed > 0.025 ? 1 : 0;
+      walkAmount += (walking - walkAmount) * (1 - Math.exp(-dt / 90));
+
+      // A quick turn kicks the upper body sideways; the impulse settles slowly.
+      const dirNow = current.player.dir;
+      if (dirNow !== lastDir) {
+        const dirX: Record<Direction, number> = { left: -1, right: 1, up: 0, down: 0 };
+        turnImpulse = dirX[dirNow] - dirX[lastDir];
+        lastDir = dirNow;
+      }
+      turnImpulse *= Math.exp(-dt / 200);
+      const sideFacing = dirNow === 'left' || dirNow === 'right';
+      const turnDraw = turnImpulse * (dirNow === 'left' ? -1 : 1);
+
+      // Hair trails the stride on a lightly underdamped spring, so it whips
+      // a little when stopping and drifts gently while idle.
+      const drift = (1 - walkAmount) * Math.sin(time / 900) * 0.55;
+      const hairTarget = (sideFacing ? -clamp(speedSmooth * 9, 0, 3) : 0)
+        + Math.sin(walkPhase) * 1.8 * walkAmount + turnDraw * 1.4 + drift;
+      hairV += ((hairTarget - hairX) * 90 - hairV * 13) * (dt / 1000);
+      hairX = clamp(hairX + hairV * (dt / 1000), -4.5, 4.5);
+
+      // The body leans into the stride in profile, and the head nods at
+      // twice the step rate — small cues that read as natural motion.
+      const leanTarget = sideFacing ? clamp(speedSmooth * 5, 0, 2) : 0;
+      leanSmooth += (leanTarget - leanSmooth) * (1 - Math.exp(-dt / 160));
+      const motion: PlayerMotion = {
+        hair: hairX,
+        lean: leanSmooth,
+        turn: turnDraw,
+        nod: walkAmount > 0.25 && Math.sin(walkPhase * 2) > 0.3 ? -1 : 0,
+        blink: time % 4700 < 130 || time % 8300 < 110,
+      };
       const viewW = width / zoom;
       const viewH = height / zoom;
       const cx = viewW >= WORLD_WIDTH ? WORLD_WIDTH / 2 : clamp(position.x, viewW / 2 - 20, WORLD_WIDTH - viewW / 2 + 20);
       const cy = viewH >= WORLD_HEIGHT ? WORLD_HEIGHT / 2 : clamp(position.y, viewH / 2 - 50, WORLD_HEIGHT - viewH / 2 + 18);
       if (!initialized) { camera.x = cx; camera.y = cy; initialized = true; }
-      camera.x += (cx - camera.x) * (1 - Math.exp(-dt / 100));
-      camera.y += (cy - camera.y) * (1 - Math.exp(-dt / 100));
+      // The camera trails a little harder while walking: the player pulls
+      // slightly ahead of the frame, which reads as dynamic framing.
+      const camTau = 100 + walkAmount * 55;
+      camera.x += (cx - camera.x) * (1 - Math.exp(-dt / camTau));
+      camera.y += (cy - camera.y) * (1 - Math.exp(-dt / camTau));
       const offsetX = preview ? width * (width < 700 ? 0.8 : 0.765) - 7.5 * TILE_SIZE * zoom : width / 2 - camera.x * zoom;
       const offsetY = preview ? height * 0.565 - 26 * TILE_SIZE * zoom : height / 2 - camera.y * zoom;
       transformRef.current = { x: offsetX, y: offsetY, zoom };
@@ -521,7 +674,7 @@ export default function RPGCanvas({ player, chests, onAction, openChestId, previ
         ctx.save();
         // World coordinates are applied once; drawPlayer never receives col/row.
         ctx.translate(Math.round(position.x), Math.round(position.y));
-        drawPlayer(ctx, current.player.dir, walkPhase, walkAmount, time);
+        drawPlayer(ctx, current.player.dir, walkPhase, walkAmount, time, motion);
         ctx.restore();
       } });
       layers.sort((a, b) => a.depth - b.depth).forEach(layer => layer.draw());
