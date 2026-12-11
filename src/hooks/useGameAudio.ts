@@ -1,50 +1,100 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+
+// ─── Motor de áudio do jogo ─────────────────────────────────────────────────
+// Tudo é sintetizado em tempo real com a Web Audio API: nenhum arquivo de
+// áudio externo, então não há royalties nem direitos autorais envolvidos.
+//
+// O volume FINAL fica no controle de volume do próprio aparelho do jogador
+// (as teclas de volume do celular/fone). Por isso não existe ícone nem slider
+// de volume na tela: o ganho interno é fixo e alto, e quem manda no som é o
+// dispositivo.
+
+const midiHz = (m: number) => 440 * 2 ** ((m - 69) / 12);
+
+type Disposables = { disconnect: () => void };
+
+/** Toca um oscilador com envelope e se desconecta sozinho ao terminar. */
+function tone(
+  ctx: AudioContext, out: AudioNode, t: number,
+  { type = 'sine', freq, freqEnd, dur, peak, attack = 0.006, filter }: {
+    type?: OscillatorType; freq: number; freqEnd?: number;
+    dur: number; peak: number; attack?: number; filter?: BiquadFilterType;
+  },
+) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  const parts: Disposables[] = [o, g];
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  let node: AudioNode = o;
+  if (filter) {
+    const f = ctx.createBiquadFilter();
+    f.type = filter; f.frequency.value = Math.max(freq, 320);
+    node.connect(f); node = f; parts.push(f);
+  }
+  node.connect(g); g.connect(out);
+  o.start(t); o.stop(t + dur + 0.05);
+  o.onended = () => parts.forEach(p => { try { p.disconnect(); } catch { /* já desconectado */ } });
+}
+
+/** Toca um estouro de ruído curto (passos, hats, cliques de madeira). */
+function noise(
+  ctx: AudioContext, out: AudioNode, t: number,
+  { dur, peak, filter = 'bandpass' as BiquadFilterType, freq = 800, q = 1 }: {
+    dur: number; peak: number; filter?: BiquadFilterType; freq?: number; q?: number;
+  },
+) {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const f = ctx.createBiquadFilter(); f.type = filter; f.frequency.value = freq; f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(peak, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f); f.connect(g); g.connect(out);
+  src.start(t);
+  src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
+}
 
 export function useGameAudio() {
-  const [isMuted, setIsMuted] = useState(false);
-  const [volume, setVolume] = useState(55);
   const ctxRef = useRef<AudioContext | null>(null);
   const masterRef = useRef<GainNode | null>(null);
   const sfxRef = useRef<GainNode | null>(null);
+  const musicRef = useRef<GainNode | null>(null);
   const oscilsRef = useRef<OscillatorNode[]>([]);
   const intvsRef = useRef<number[]>([]);
   const startedRef = useRef(false);
   const stepAltRef = useRef(false);
-
-  const isMutedRef = useRef(isMuted);
-  const volRef = useRef(volume);
-  useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
-  useEffect(() => { volRef.current = volume; }, [volume]);
-
-  const targetGain = () => isMutedRef.current || volRef.current === 0
-    ? 0.0001 : 0.025 + (volRef.current / 100) * 0.12;
 
   const getCtx = useCallback(async () => {
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) return null;
     if (!ctxRef.current || ctxRef.current.state === 'closed') {
       const ctx = new Ctor();
+      // Ganho fixo e alto: quem regula o volume é o aparelho (teclas de volume).
       const master = ctx.createGain();
-      master.gain.value = targetGain();
+      master.gain.value = 0.85;
       master.connect(ctx.destination);
       const sfx = ctx.createGain();
       sfx.gain.value = 1.0;
       sfx.connect(master);
+      const music = ctx.createGain();
+      music.gain.value = 0.9;
+      music.connect(master);
       ctxRef.current = ctx;
       masterRef.current = master;
       sfxRef.current = sfx;
+      musicRef.current = music;
     }
     if (ctxRef.current.state === 'suspended') await ctxRef.current.resume();
     return ctxRef.current;
   }, []);
-
-  useEffect(() => {
-    const ctx = ctxRef.current;
-    const g = masterRef.current;
-    if (!ctx || !g) return;
-    g.gain.cancelScheduledValues(ctx.currentTime);
-    g.gain.setTargetAtTime(targetGain(), ctx.currentTime, 0.12);
-  }, [isMuted, volume]);
 
   useEffect(() => () => {
     intvsRef.current.forEach(clearInterval);
@@ -54,24 +104,6 @@ export function useGameAudio() {
     }
   }, []);
 
-  const playTone = useCallback(async (
-    freq = 400, type: OscillatorType = 'sine',
-    dur = 0.1, peak = 0.05, attack = 0.008,
-  ) => {
-    const ctx = await getCtx();
-    const m = sfxRef.current;
-    if (!ctx || !m) return;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = type; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, ctx.currentTime);
-    g.gain.linearRampToValueAtTime(peak, ctx.currentTime + attack);
-    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
-    o.connect(g); g.connect(m);
-    o.start(); o.stop(ctx.currentTime + dur + 0.05);
-    o.onended = () => { o.disconnect(); g.disconnect(); };
-  }, [getCtx]);
-
   const playStep = useCallback(async () => {
     const ctx = await getCtx();
     const m = sfxRef.current;
@@ -80,196 +112,157 @@ export function useGameAudio() {
     const alt = stepAltRef.current ? 1 : -1;
     const t = ctx.currentTime;
 
-    const len = Math.floor(ctx.sampleRate * 0.09);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      const env = 1 - i / len;
-      data[i] = (Math.random() * 2 - 1) * env * env;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 500 + alt * 90 + Math.random() * 60;
-    bp.Q.value = 1.1;
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.22, t);
-    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    src.connect(bp); bp.connect(ng); ng.connect(m);
-    src.start(t);
-    src.onended = () => { src.disconnect(); bp.disconnect(); ng.disconnect(); };
-
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(130 + alt * 12, t);
-    o.frequency.exponentialRampToValueAtTime(55, t + 0.08);
-    g.gain.setValueAtTime(0.16, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-    o.connect(g); g.connect(m);
-    o.start(t); o.stop(t + 0.12);
-    o.onended = () => { o.disconnect(); g.disconnect(); };
+    noise(ctx, m, t, { dur: 0.09, peak: 0.5, freq: 520 + alt * 90 + Math.random() * 60, q: 1.1 });
+    tone(ctx, m, t, { freq: 132 + alt * 12, freqEnd: 55, dur: 0.1, peak: 0.34 });
   }, [getCtx]);
 
+  /** Som de caixa de madeira abrindo: trinco, rangido de tampa e um brilho. */
   const playChestOpen = useCallback(async () => {
     const ctx = await getCtx();
     const m = sfxRef.current;
     if (!ctx || !m) return;
     const t0 = ctx.currentTime;
 
-    const click = ctx.createOscillator();
-    const cg = ctx.createGain();
-    click.type = 'square';
-    click.frequency.setValueAtTime(1400, t0);
-    click.frequency.exponentialRampToValueAtTime(700, t0 + 0.05);
-    cg.gain.setValueAtTime(0.12, t0);
-    cg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.07);
-    click.connect(cg); cg.connect(m);
-    click.start(t0); click.stop(t0 + 0.09);
-    click.onended = () => { click.disconnect(); cg.disconnect(); };
+    // Trinco da fechadura.
+    tone(ctx, m, t0, { type: 'square', freq: 1400, freqEnd: 700, dur: 0.07, peak: 0.28 });
 
-    const creak = ctx.createOscillator();
-    const creakG = ctx.createGain();
-    const creakF = ctx.createBiquadFilter();
-    creak.type = 'sawtooth';
-    creak.frequency.setValueAtTime(140, t0 + 0.08);
-    creak.frequency.linearRampToValueAtTime(260, t0 + 0.45);
-    creak.frequency.linearRampToValueAtTime(190, t0 + 0.6);
-    creakF.type = 'lowpass';
-    creakF.frequency.value = 900;
-    creakG.gain.setValueAtTime(0.0001, t0 + 0.08);
-    creakG.gain.linearRampToValueAtTime(0.06, t0 + 0.2);
-    creakG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);
-    creak.connect(creakF); creakF.connect(creakG); creakG.connect(m);
-    creak.start(t0 + 0.08); creak.stop(t0 + 0.7);
-    creak.onended = () => { creak.disconnect(); creakF.disconnect(); creakG.disconnect(); };
+    // Rangido da tampa de madeira subindo.
+    tone(ctx, m, t0 + 0.08, { type: 'sawtooth', freq: 140, freqEnd: 260, dur: 0.55, peak: 0.17, attack: 0.12, filter: 'lowpass' });
+    tone(ctx, m, t0 + 0.2, { type: 'sawtooth', freq: 190, freqEnd: 132, dur: 0.42, peak: 0.11, attack: 0.1, filter: 'lowpass' });
 
-    const thud = ctx.createOscillator();
-    const thudG = ctx.createGain();
-    thud.type = 'sine';
-    thud.frequency.setValueAtTime(180, t0 + 0.5);
-    thud.frequency.exponentialRampToValueAtTime(70, t0 + 0.62);
-    thudG.gain.setValueAtTime(0.14, t0 + 0.5);
-    thudG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.66);
-    thud.connect(thudG); thudG.connect(m);
-    thud.start(t0 + 0.5); thud.stop(t0 + 0.7);
-    thud.onended = () => { thud.disconnect(); thudG.disconnect(); };
+    // A tampa bate no fundo.
+    tone(ctx, m, t0 + 0.5, { freq: 180, freqEnd: 70, dur: 0.14, peak: 0.32 });
 
-    [523, 659, 784, 1046].forEach((f, i) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      const tt = t0 + 0.55 + i * 0.09;
-      o.type = 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, tt);
-      g.gain.linearRampToValueAtTime(0.08, tt + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.35);
-      o.connect(g); g.connect(m);
-      o.start(tt); o.stop(tt + 0.4);
-      o.onended = () => { o.disconnect(); g.disconnect(); };
+    // Brilho de "tesouro" — arpejo curto e aveludado.
+    [523, 659, 784, 1046, 1318].forEach((f, i) => {
+      tone(ctx, m, t0 + 0.55 + i * 0.09, { type: 'triangle', freq: f, dur: 0.38, peak: 0.16, attack: 0.03 });
     });
   }, [getCtx]);
 
-  const playChestClose = useCallback(async () => {
+  /** Fechamento de janela estilo pixel-art: blip duplo descendente. */
+  const playWindowClose = useCallback(async () => {
     const ctx = await getCtx();
     const m = sfxRef.current;
     if (!ctx || !m) return;
     const t0 = ctx.currentTime;
 
-    const slam = ctx.createOscillator();
-    const sg = ctx.createGain();
-    slam.type = 'sine';
-    slam.frequency.setValueAtTime(220, t0);
-    slam.frequency.exponentialRampToValueAtTime(60, t0 + 0.12);
-    sg.gain.setValueAtTime(0.2, t0);
-    sg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
-    slam.connect(sg); sg.connect(m);
-    slam.start(t0); slam.stop(t0 + 0.2);
-    slam.onended = () => { slam.disconnect(); sg.disconnect(); };
-
-    const len = Math.floor(ctx.sampleRate * 0.06);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
-    const src = ctx.createBufferSource(); src.buffer = buf;
-    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 800;
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.18, t0);
-    ng.gain.exponentialRampToValueAtTime(0.001, t0 + 0.08);
-    src.connect(lp); lp.connect(ng); ng.connect(m);
-    src.start(t0);
-    src.onended = () => { src.disconnect(); lp.disconnect(); ng.disconnect(); };
-
-    const lock = ctx.createOscillator();
-    const lg = ctx.createGain();
-    const lt = t0 + 0.18;
-    lock.type = 'square';
-    lock.frequency.setValueAtTime(900, lt);
-    lock.frequency.exponentialRampToValueAtTime(450, lt + 0.05);
-    lg.gain.setValueAtTime(0.09, lt);
-    lg.gain.exponentialRampToValueAtTime(0.001, lt + 0.08);
-    lock.connect(lg); lg.connect(m);
-    lock.start(lt); lock.stop(lt + 0.1);
-    lock.onended = () => { lock.disconnect(); lg.disconnect(); };
+    noise(ctx, m, t0, { dur: 0.014, peak: 0.16, filter: 'highpass', freq: 3200 });
+    tone(ctx, m, t0 + 0.005, { type: 'square', freq: 740, dur: 0.05, peak: 0.26, attack: 0.003 });
+    tone(ctx, m, t0 + 0.06, { type: 'square', freq: 554, freqEnd: 523, dur: 0.075, peak: 0.26, attack: 0.003 });
+    tone(ctx, m, t0 + 0.062, { freq: 220, freqEnd: 110, dur: 0.09, peak: 0.12 });
   }, [getCtx]);
 
-  const playClick = useCallback(() => {
-    void playTone(520, 'square', 0.06, 0.035, 0.004);
-  }, [playTone]);
+  const playClick = useCallback(async () => {
+    const ctx = await getCtx();
+    const m = sfxRef.current;
+    if (!ctx || !m) return;
+    tone(ctx, m, ctx.currentTime, { type: 'square', freq: 520, dur: 0.07, peak: 0.1, attack: 0.004 });
+  }, [getCtx]);
 
-  const startAmbient = useCallback(async () => {
+  // ── Trilha: vaporwave retrofuturista, inspiradora e misteriosa ────────────
+  // Laço de 8 compassos (≈23s) com pads, baixo, bateria suave e um motivo
+  // raro de sino. Sintetizado nota a nota — 100% original, sem royalties.
+  const startMusic = useCallback(async () => {
     if (startedRef.current) return;
     const ctx = await getCtx();
-    const m = masterRef.current;
-    if (!ctx || !m || startedRef.current) return;
+    const music = musicRef.current;
+    if (!ctx || !music || startedRef.current) return;
     startedRef.current = true;
 
-    const dFlt = ctx.createBiquadFilter();
-    dFlt.type = 'lowpass'; dFlt.frequency.value = 300; dFlt.Q.value = 0.8;
-    const dGain = ctx.createGain(); dGain.gain.value = 0.25;
-    const lfo = ctx.createOscillator();
-    const lfoG = ctx.createGain();
-    lfo.type = 'sine'; lfo.frequency.value = 0.07; lfoG.gain.value = 0.03;
-    lfo.connect(lfoG); lfoG.connect(dGain.gain);
-    dFlt.connect(dGain); dGain.connect(m);
+    const BPM = 82;
+    const STEP = 60 / BPM / 2; // colcheias
+    const STEPS = 64; // 8 compassos
 
-    ([
-      { f: 55, t: 'triangle' as OscillatorType, v: 0.04 },
-      { f: 82.4, t: 'sine' as OscillatorType, v: 0.022 },
-      { f: 110, t: 'sawtooth' as OscillatorType, v: 0.008 },
-    ]).forEach(({ f, t, v }) => {
-      const o = ctx.createOscillator();
+    // Reverberação de fita: eco suave que embrulha tudo.
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.42;
+    const fb = ctx.createGain(); fb.gain.value = 0.32;
+    const dFlt = ctx.createBiquadFilter(); dFlt.type = 'lowpass'; dFlt.frequency.value = 1500;
+    const dOut = ctx.createGain(); dOut.gain.value = 0.55;
+    delay.connect(dFlt); dFlt.connect(fb); fb.connect(delay); dFlt.connect(dOut); dOut.connect(music);
+
+    // Bus dos pads com filtro vivo (LFO lento = deriva de fita).
+    const padBus = ctx.createBiquadFilter();
+    padBus.type = 'lowpass'; padBus.frequency.value = 560; padBus.Q.value = 0.7;
+    const padLfo = ctx.createOscillator(); padLfo.type = 'sine'; padLfo.frequency.value = 0.09;
+    const padLfoG = ctx.createGain(); padLfoG.gain.value = 170;
+    padLfo.connect(padLfoG); padLfoG.connect(padBus.frequency);
+    padBus.connect(music); padBus.connect(delay);
+    padLfo.start(); oscilsRef.current.push(padLfo);
+
+    // Harmonia: Am9 → Fmaj7 → Cmaj9 → G6 — clara, com um pé no mistério.
+    const CHORDS: { step: number; bass: number; voices: number[] }[] = [
+      { step: 0, bass: 45, voices: [57, 60, 64, 67, 71] },
+      { step: 16, bass: 41, voices: [53, 57, 60, 64] },
+      { step: 32, bass: 48, voices: [55, 60, 64, 67, 71] },
+      { step: 48, bass: 43, voices: [55, 59, 62, 64] },
+    ];
+
+    // Motivo de sino, raro, sempre no vazio dos pads.
+    const LEAD: { step: number; m: number; len: number }[] = [
+      { step: 8, m: 76, len: 3 }, { step: 14, m: 79, len: 2 },
+      { step: 26, m: 81, len: 4 }, { step: 36, m: 79, len: 3 },
+      { step: 50, m: 74, len: 3 }, { step: 58, m: 76, len: 4 },
+    ];
+
+    const padNote = (m: number, t: number, dur: number) => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = midiHz(m); o.detune.value = -5;
+      const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = midiHz(m); o2.detune.value = 5;
       const g = ctx.createGain();
-      o.type = t; o.frequency.value = f; g.gain.value = v;
-      o.connect(g); g.connect(dFlt); o.start();
-      oscilsRef.current.push(o);
-    });
-    lfo.start(); oscilsRef.current.push(lfo);
-
-    const stinger = async () => {
-      const c = await getCtx();
-      const mg = masterRef.current;
-      if (!c || !mg) return;
-      const freqs = [196, 220, 247, 262];
-      const f0 = freqs[Math.floor(Math.random() * freqs.length)];
-      const o = c.createOscillator();
-      const flt = c.createBiquadFilter();
-      const g = c.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(f0, c.currentTime);
-      o.frequency.linearRampToValueAtTime(f0 * 1.3, c.currentTime + 2.0);
-      flt.type = 'bandpass'; flt.frequency.value = 700; flt.Q.value = 3;
-      g.gain.setValueAtTime(0.0001, c.currentTime);
-      g.gain.linearRampToValueAtTime(0.028, c.currentTime + 0.8);
-      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 3.0);
-      o.connect(flt); flt.connect(g); g.connect(mg);
-      o.start(); o.stop(c.currentTime + 3.1);
-      o.onended = () => { o.disconnect(); flt.disconnect(); g.disconnect(); };
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.05, t + 1.1);
+      g.gain.setValueAtTime(0.05, t + Math.max(1.3, dur - 1.1));
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); o2.connect(g); g.connect(padBus);
+      o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
+      o.onended = () => { o.disconnect(); o2.disconnect(); g.disconnect(); };
     };
 
-    void stinger();
-    intvsRef.current.push(window.setInterval(() => void stinger(), 7000));
+    const bassNote = (m: number, t: number, dur: number) => {
+      tone(ctx, music, t, { type: 'triangle', freq: midiHz(m), dur, peak: 0.13, attack: 0.03, filter: 'lowpass' });
+    };
+
+    const leadNote = (m: number, t: number, dur: number) => {
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = midiHz(m);
+      const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = midiHz(m + 12);
+      const g2 = ctx.createGain(); g2.gain.value = 0.35;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.07, t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); o2.connect(g2); g2.connect(g);
+      g.connect(music); g.connect(delay);
+      o.start(t); o2.start(t); o.stop(t + dur + 0.1); o2.stop(t + dur + 0.1);
+      o.onended = () => { o.disconnect(); o2.disconnect(); g2.disconnect(); g.disconnect(); };
+    };
+
+    let step = 0;
+    let nextTime = ctx.currentTime + 0.1;
+
+    const scheduleStep = (s: number, t: number) => {
+      const inBar = s % 8;
+      // Bateria suave: kick nas 1 e 3½, caixa nas 2 e 4, hihat em colcheias.
+      if (inBar === 0 || inBar === 5) tone(ctx, music, t, { freq: 128, freqEnd: 46, dur: 0.14, peak: 0.17 });
+      if (inBar === 2 || inBar === 6) noise(ctx, music, t, { dur: 0.11, peak: 0.05, freq: 1900, q: 1.1 });
+      noise(ctx, music, t, { dur: 0.03, peak: s % 2 ? 0.03 : 0.02, filter: 'highpass', freq: 6800 });
+
+      const chord = CHORDS.find(c => c.step === s);
+      if (chord) {
+        chord.voices.forEach(v => padNote(v, t, STEP * 15.5));
+        bassNote(chord.bass, t, STEP * 14);
+      }
+      const lead = LEAD.find(l => l.step === s);
+      if (lead) leadNote(lead.m, t, STEP * lead.len);
+    };
+
+    intvsRef.current.push(window.setInterval(() => {
+      while (nextTime < ctx.currentTime + 0.8) {
+        scheduleStep(step, nextTime);
+        step = (step + 1) % STEPS;
+        nextTime += STEP;
+      }
+    }, 180));
   }, [getCtx]);
 
-  return { isMuted, setIsMuted, volume, setVolume, playStep, playChestOpen, playChestClose, playClick, startAmbient };
+  return { playStep, playChestOpen, playWindowClose, playClick, startMusic };
 }

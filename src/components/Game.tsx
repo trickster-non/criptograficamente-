@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import RPGCanvas from './RPGCanvas';
 import type { Direction } from './RPGCanvas';
 import DPad from './DPad';
-import HUD, { AudioControls } from './HUD';
+import HUD from './HUD';
 import DialogBox from './DialogBox';
 import TerminalDialog from './TerminalDialog';
 import EndScreen from './EndScreen';
@@ -99,7 +99,7 @@ export default function Game() {
     () => (openChest ? guideTo(openChest.col, openChest.row, INITIAL_CHESTS.find(c => c.id === openChest.id + 1)) : null),
     [openChest],
   );
-  const { isMuted, setIsMuted, volume, setVolume, playStep, playChestOpen, playChestClose, playClick, startAmbient } = useGameAudio();
+  const { playStep, playChestOpen, playWindowClose, playClick, startMusic } = useGameAudio();
 
   const moveTimeoutRef = useRef<number | null>(null);
   const queueTimeoutRef = useRef<number | null>(null);
@@ -187,16 +187,21 @@ export default function Game() {
   }, [playChestOpen, playClick]);
 
   const handleCloseDialog = useCallback(() => {
-    void playChestClose();
+    void playWindowClose();
     openChestRef.current = null;
     setOpenChest(null);
-  }, [playChestClose]);
+  }, [playWindowClose]);
+
+  const handleCloseTerminal = useCallback(() => {
+    void playWindowClose();
+    setOpenTerminal(false);
+  }, [playWindowClose]);
 
   const handleStart = useCallback(() => {
     screenRef.current = 'game';
     setScreen('game');
-    void startAmbient().catch(() => undefined);
-  }, [startAmbient]);
+    void startMusic().catch(() => undefined);
+  }, [startMusic]);
 
   useEffect(() => {
     if (screen !== 'title') return;
@@ -216,7 +221,7 @@ export default function Game() {
       w: 'up', s: 'down', a: 'left', d: 'right',
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && openTerminalRef.current) { e.preventDefault(); setOpenTerminal(false); return; }
+      if (e.key === 'Escape' && openTerminalRef.current) { e.preventDefault(); handleCloseTerminal(); return; }
       if (e.key === 'Escape' && openChestRef.current) { e.preventDefault(); handleCloseDialog(); return; }
       const target = e.target instanceof HTMLElement ? e.target : null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -229,7 +234,7 @@ export default function Game() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, handleMove, handleAction, handleCloseDialog]);
+  }, [screen, handleMove, handleAction, handleCloseDialog, handleCloseTerminal]);
 
   const handleRestart = () => {
     if (moveTimeoutRef.current !== null) clearTimeout(moveTimeoutRef.current);
@@ -263,7 +268,6 @@ if (signal.verified) {
 
         <header className="title-header">
           <div className="brand-lockup"><PixelMark /><span>CRIPTOGRAFICAMENTE!</span></div>
-          <AudioControls isMuted={isMuted} onToggleMute={() => setIsMuted(m => !m)} volume={volume} onVolumeChange={setVolume} showLabel />
         </header>
 
         <main className="title-content">
@@ -290,10 +294,9 @@ if (signal.verified) {
         openChestId={openChest?.id ?? (openTerminal ? -999 : null)} />
       <div className="screen-texture game-texture" />
       <HUD chestsOpened={chestsOpened} totalChests={chests.length} nearChest={nearChest} nearExit={nearExit}
-        nearTerminal={nearTerminal} guide={guide}
-        isMuted={isMuted} volume={volume} onToggleMute={() => setIsMuted(m => !m)} onVolumeChange={setVolume} />
+        nearTerminal={nearTerminal} guide={guide} />
       <DPad onMove={handleMove} onAction={handleAction} disabled={!!openChest || openTerminal} />
-      {openTerminal && <TerminalDialog onClose={() => setOpenTerminal(false)} />}
+      {openTerminal && <TerminalDialog onClose={handleCloseTerminal} />}
       {openChest && (
         <DialogBox
           key={openChest.id}

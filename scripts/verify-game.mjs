@@ -206,9 +206,10 @@ try {
   await page.screenshot({ path: `${artifacts}/title-desktop.png` });
   report('Desktop title, fonts, and responsive composition');
 
-  await page.getByRole('button', { name: 'Silenciar som' }).click();
-  assert.equal(await page.getByRole('button', { name: 'Ativar som' }).getAttribute('aria-pressed'), 'true');
-  await page.getByRole('button', { name: 'Ativar som' }).click();
+  // Sem ínicone de volume na tela: o som é controlado pelas teclas de volume do aparelho.
+  assert.equal(await page.getByRole('slider', { name: 'Volume' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Silenciar som' }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Ativar som' }).count(), 0);
   await page.getByRole('button', { name: '[ INICIAR ]', exact: true }).click();
   await page.getByTestId('game-canvas').waitFor();
   assert.deepEqual(await position(page), { col: 7, row: 27 });
@@ -306,33 +307,20 @@ try {
   assert.ok(exitArrow.visible && exitArrow.g > 150, `Seta do portal ausente: ${JSON.stringify(exitArrow)}`);
   report('After chest 10, the arrow points to the exit portal', exitArrow);
 
-  const slider = page.getByRole('slider', { name: 'Volume' });
-  await slider.focus();
-  await page.keyboard.press('Home');
-  await page.waitForTimeout(900);
-  assert.equal(await slider.inputValue(), '0');
-  let gain = await page.evaluate(() => window.__audioContexts[0].gains[0].gain.value);
-  assert.ok(gain < 0.001, `Zero-volume gain: ${gain}`);
-  await page.keyboard.press('End');
-  await page.waitForTimeout(600);
-  await page.getByRole('button', { name: 'Silenciar som' }).click();
-  await page.waitForTimeout(800);
-  gain = await page.evaluate(() => window.__audioContexts[0].gains[0].gain.value);
-  assert.ok(gain < 0.001, `Muted gain: ${gain}`);
-  await page.getByRole('button', { name: 'Ativar som' }).click();
-  await page.waitForTimeout(650);
+  // Volume fixo e alto por padrão (quem regula é o aparelho) + trilha e sfx reais.
   const audio = await page.evaluate(() => window.__audioContexts.map(a => ({ state: a.ctx.state, oscillators: a.oscillators, noiseSources: a.buffers, gain: a.gains[0].gain.value })));
   assert.equal(audio[0].state, 'running');
-  assert.ok(audio[0].oscillators > 100 && audio[0].noiseSources > 100 && audio[0].gain > 0.1);
-  report('Real Web Audio ambient, footsteps, chest sounds, mute, and volume', { audio });
+  assert.ok(audio[0].oscillators > 100 && audio[0].noiseSources > 100, `Poucos nós de áudio: ${JSON.stringify(audio)}`);
+  assert.ok(audio[0].gain > 0.5, `Master gain baixo demais: ${audio[0].gain}`);
+  report('Real Web Audio: trilha, passos e sons de baú, volume pelo aparelho', { audio });
 
-  // Teclado continua funcionando depois de usar um botão (mudo/volume).
-  await page.getByRole('button', { name: 'Silenciar som' }).focus();
+  // Teclado continua funcionando depois de usar um botão do D-pad.
+  await page.getByRole('button', { name: 'Ação: interagir' }).focus();
   const beforeKeys = await position(page);
   await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(150);
   assert.notDeepEqual(await position(page), beforeKeys);
-  await page.getByRole('button', { name: 'Silenciar som' }).blur();
+  await page.getByRole('button', { name: 'Ação: interagir' }).blur();
   report('Keyboard movement still works while a HUD button has focus');
 
   await walk(page, p => p.col === 14 && p.row === 1);
