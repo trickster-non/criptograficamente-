@@ -29,8 +29,9 @@ export function MapIcon({ size = 40, className }: IconProps) {
 export function ChestIcon({ size = 24, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className={className} aria-hidden="true">
-      <path d="M3 10V7L6 4H18L21 7V20H3V10ZM3 11H21M7 4V20M17 4V20" />
-      <path d="M10 9H14V14H10V9Z" fill="#091719" />
+      <path d="M9 9H15V15H9V9ZM11 15V19H13V15M11 9V5H13V9" />
+      <path d="M2 8H8V12H2V8ZM16 12H22V16H16V12Z" />
+      <path d="M2 10H8M16 14H22M5 8V12M19 12V16" />
     </svg>
   );
 }
