@@ -22,9 +22,9 @@ export default function HUD({
           <span>CRIPTOGRAFICAMENTE!</span>
         </div>
 
-        <div className="chest-progress" role="status" aria-label={`Baús abertos: ${chestsOpened} de ${totalChests}`}>
+        <div className="chest-progress" role="status" aria-label={`Satélites acessados: ${chestsOpened} de ${totalChests}`}>
           <ChestIcon size={18} />
-          <span className="progress-label">BAÚS</span>
+          <span className="progress-label">SATÉLITES</span>
           <div className="progress-segments" aria-hidden="true">
             {Array.from({ length: totalChests }).map((_, i) => (
               <div key={i} className={i < chestsOpened ? 'progress-segment is-opened' : 'progress-segment'} />
@@ -37,7 +37,7 @@ export default function HUD({
       {nearChest && (
         <div className="world-hint" role="status">
           <ChestIcon size={17} />
-          <span>Pressione <strong>AÇÃO</strong> para abrir o baú</span>
+          <span>Pressione <strong>AÇÃO</strong> para acessar o satélite</span>
           <kbd>E</kbd>
         </div>
       )}
